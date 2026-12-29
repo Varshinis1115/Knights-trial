@@ -6,6 +6,8 @@ Choose **Practice at the target** on the start screen to try the safe timing puz
 
 Choose **Challenge the Warden** for a separate, non-combat trial. Follow its marked patrol lane, move close, and press **E** when its timing marker enters the gold zone.
 
+Choose **Solve the rune sequence** to follow the persistent **Moon → Star → Crown** clue. Move near each symbol and press **E** in order; an incorrect choice resets the sequence and displays feedback.
+
 Puzzle challenges can use the manager independently:
 
 ```js

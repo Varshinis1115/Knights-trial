@@ -233,6 +233,7 @@ kbd { min-width: 17px; padding: 4px 4px; border: 1px solid #45483d; border-botto
   .screen-overlay { padding: 4%; }
   h1 { margin: 4px 0; font-size: clamp(25px, 3.4vw, 32px); }
   .overlay-content p { margin-bottom: 8px; }
+  #overlay-copy { display: none; }
   .start-button { padding: 9px 12px; }
   .practice-button { margin-top: 2px; padding: 5px 1px; }
   .overlay-note { display: none; }

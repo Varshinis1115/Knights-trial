@@ -7,6 +7,7 @@
   const startButton = document.getElementById("start-button");
   const practiceButton = document.getElementById("practice-button");
   const opponentButton = document.getElementById("opponent-button");
+  const sequenceButton = document.getElementById("sequence-button");
   const practiceFeedback = document.getElementById("practice-feedback");
   const overlayTitle = document.getElementById("overlay-title");
   const overlayCopy = document.getElementById("overlay-copy");
@@ -23,10 +24,18 @@
   const ARENA_BOUNDS = { left: 93, right: WIDTH - 93, top: 154, bottom: HEIGHT - 78 };
   const PRACTICE_TRIAL_ID = "training-target";
   const WARDEN_TRIAL_ID = "patrol-warden";
+  const RUNE_TRIAL_ID = "rune-sequence";
   const PRACTICE_TARGET = { x: 660, y: 300, radius: 27 };
   const PRACTICE_REACH = 88;
   const WARDEN_PATH = { centerX: 660, halfWidth: 105, y: 300 };
   const WARDEN_REACH = 112;
+  const RUNES = [
+    { id: "crown", label: "CROWN", x: 330, y: 310 },
+    { id: "moon", label: "MOON", x: 480, y: 310 },
+    { id: "star", label: "STAR", x: 630, y: 310 }
+  ];
+  const RUNE_SEQUENCE = ["moon", "star", "crown"];
+  const RUNE_REACH = 96;
   const TIMING_WINDOW = { start: .66, end: .84 };
   const keys = new Set();
   const totalRounds = 3;
@@ -34,6 +43,7 @@
   let enemies = [];
   let particles = [];
   let activeMode = "combat";
+  let runeProgress = 0;
   let round = 0;
   let score = 0;
   let lastTime = 0;
@@ -50,7 +60,7 @@
       roundLabel.textContent = "— / 3";
       guardiansLabel.textContent = "—";
     } else if (activeMode !== "combat") {
-      roundLabel.textContent = activeMode === "warden" ? "WARDEN" : "PRACTICE";
+      roundLabel.textContent = activeMode === "warden" ? "WARDEN" : activeMode === "sequence" ? "RUNES" : "PRACTICE";
       guardiansLabel.textContent = "—";
     } else {
       roundLabel.textContent = `${Math.min(round, totalRounds)} / ${totalRounds}`;
@@ -212,6 +222,56 @@
     }
 
     setPracticeFeedback("Not quite — press E when the Warden's marker enters the gold zone.", "retry");
+  }
+
+  function startRuneSequence() {
+    runeProgress = 0;
+    resetSafeTrial("sequence", RUNE_TRIAL_ID, WIDTH / 2, 405, "CLUE: MOON → STAR → CROWN");
+    setPracticeFeedback("Stand near the first rune and press E to begin.", "info");
+  }
+
+  function attemptRuneSequence() {
+    if (activeMode !== "sequence") return;
+    if (trialManager.gameState === "won") {
+      startRuneSequence();
+      return;
+    }
+    if (trialManager.gameState !== "playing") return;
+
+    let selectedRune = null;
+    let selectedDistance = Infinity;
+    for (const rune of RUNES) {
+      const distance = Math.hypot(player.x - rune.x, player.y - rune.y);
+      if (distance <= RUNE_REACH && distance < selectedDistance) {
+        selectedRune = rune;
+        selectedDistance = distance;
+      }
+    }
+    if (!selectedRune) {
+      setPracticeFeedback("Move close to one of the rune stones, then press E.", "retry");
+      return;
+    }
+
+    const expectedId = RUNE_SEQUENCE[runeProgress];
+    if (selectedRune.id !== expectedId) {
+      runeProgress = 0;
+      setPracticeFeedback("Incorrect rune. Start again with Moon, as the clue shows.", "retry");
+      return;
+    }
+
+    runeProgress += 1;
+    if (runeProgress === RUNE_SEQUENCE.length) {
+      if (!trialManager.completePuzzleTrial(RUNE_TRIAL_ID)) {
+        throw new Error("Unable to complete the rune sequence trial.");
+      }
+      objective.textContent = "Rune sequence complete. Press E to replay or Enter for combat.";
+      setPracticeFeedback("Correct sequence! The trial is complete. Press E to replay or Enter for combat.", "success");
+      updateHud();
+      return;
+    }
+
+    const nextRune = RUNES.find((rune) => rune.id === RUNE_SEQUENCE[runeProgress]);
+    setPracticeFeedback(`Correct: ${selectedRune.label}. Next, choose ${nextRune.label}.`, "success");
   }
 
   function spawnRound() {
@@ -687,6 +747,79 @@
     ctx.restore();
   }
 
+  function drawRunePuzzle() {
+    ctx.save();
+    ctx.strokeStyle = "rgba(191, 172, 127, .5)";
+    ctx.lineWidth = 2;
+    ctx.setLineDash([4, 8]);
+    ctx.beginPath();
+    ctx.moveTo(RUNES[0].x, RUNES[0].y + 46);
+    ctx.lineTo(RUNES[RUNES.length - 1].x, RUNES[RUNES.length - 1].y + 46);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    for (const rune of RUNES) {
+      const activated = RUNE_SEQUENCE.slice(0, runeProgress).includes(rune.id);
+      ctx.fillStyle = "rgba(0, 0, 0, .28)";
+      ctx.fillRect(rune.x - 48, rune.y - 39, 96, 102);
+      ctx.fillStyle = activated ? "#3e574b" : "#313a37";
+      ctx.strokeStyle = activated ? "#a8c39b" : "#c2a66b";
+      ctx.lineWidth = 2;
+      ctx.fillRect(rune.x - 46, rune.y - 43, 92, 94);
+      ctx.strokeRect(rune.x - 45, rune.y - 42, 90, 92);
+
+      ctx.save();
+      ctx.translate(rune.x, rune.y - 10);
+      ctx.strokeStyle = activated ? "#e8d99e" : "#d6bc7e";
+      ctx.fillStyle = activated ? "#e8d99e" : "#c5a86a";
+      ctx.lineWidth = 4;
+      if (rune.id === "moon") {
+        ctx.beginPath();
+        ctx.arc(0, 0, 17, -1.3, 1.3);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(7, 0, 14, -1.2, 1.2);
+        ctx.stroke();
+      } else if (rune.id === "star") {
+        ctx.beginPath();
+        for (let point = 0; point < 10; point += 1) {
+          const angle = -Math.PI / 2 + point * Math.PI / 5;
+          const radius = point % 2 === 0 ? 18 : 8;
+          const px = Math.cos(angle) * radius;
+          const py = Math.sin(angle) * radius;
+          if (point === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.fill();
+      } else {
+        ctx.beginPath();
+        ctx.moveTo(-20, 13);
+        ctx.lineTo(-16, -10);
+        ctx.lineTo(-5, 0);
+        ctx.lineTo(0, -17);
+        ctx.lineTo(6, 0);
+        ctx.lineTo(17, -10);
+        ctx.lineTo(21, 13);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillRect(-20, 14, 41, 4);
+      }
+      ctx.restore();
+
+      ctx.fillStyle = "#e5dcc1";
+      ctx.font = "10px 'DM Sans', sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(rune.label, rune.x, rune.y + 38);
+      if (activated) {
+        ctx.fillStyle = "#b8d6ae";
+        ctx.font = "bold 10px 'DM Sans', sans-serif";
+        ctx.fillText("✓", rune.x, rune.y + 53);
+      }
+    }
+    ctx.restore();
+  }
+
   function drawKnight(x, y, facingX, facingY, enemy) {
     ctx.save();
     ctx.translate(x, y);
@@ -857,6 +990,8 @@
       drawTrainingTarget();
     } else if (activeMode === "warden") {
       drawWardenOpponent();
+    } else if (activeMode === "sequence") {
+      drawRunePuzzle();
     } else {
       for (const enemy of enemies) {
         const dx = player.x - enemy.x;
@@ -894,6 +1029,7 @@
     keys.add(key);
     if (event.code === "KeyE" && !event.repeat) {
       if (activeMode === "warden") attemptWardenTrial();
+      else if (activeMode === "sequence") attemptRuneSequence();
       else attemptPractice();
     }
     if (event.code === "Space" || key === " ") attack();
@@ -907,6 +1043,7 @@
   startButton.addEventListener("click", startGame);
   practiceButton.addEventListener("click", startPractice);
   opponentButton.addEventListener("click", startWardenTrial);
+  sequenceButton.addEventListener("click", startRuneSequence);
 
   updateHud();
   lastTime = performance.now();

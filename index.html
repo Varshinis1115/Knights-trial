@@ -30,7 +30,7 @@
       </div>
 
       <div class="arena-wrap">
-        <canvas id="game" width="960" height="540" aria-label="Castle courtyard arena. Move with WASD or arrow keys, attack with Space, and use E for a timing challenge near the target or Warden.">
+        <canvas id="game" width="960" height="540" aria-label="Castle courtyard arena. Move with WASD or arrow keys. Use E to interact with the target, Warden, or rune switches.">
           Your browser does not support the HTML canvas element.
         </canvas>
         <div class="practice-feedback" id="practice-feedback" role="status" aria-live="polite" hidden></div>
@@ -42,6 +42,7 @@
             <button class="start-button" id="start-button" type="button"><span>Enter the arena</span><span aria-hidden="true">↗</span></button>
             <button class="practice-button" id="practice-button" type="button"><span>Practice at the target</span><kbd>E</kbd></button>
             <button class="practice-button opponent-button" id="opponent-button" type="button"><span>Challenge the Warden</span><kbd>E</kbd></button>
+            <button class="practice-button opponent-button puzzle-button" id="sequence-button" type="button"><span>Solve the rune sequence</span><kbd>E</kbd></button>
             <span class="overlay-note">NO MERCY. NO WAY BACK.</span>
           </div>
         </div>

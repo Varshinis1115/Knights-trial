@@ -4,7 +4,9 @@ Open `index.html` in a browser to play. `trial-manager.js` tracks the active tri
 
 Level 1 is a calm, single-screen training courtyard. The target, friendly Warden, and rune switches are visible together and placed for easy access. There are no countdowns or moving blockers; the HUD timer is informational only.
 
-The castle gate stays sealed until Practice, Warden, and Rune Sequence are complete. The header and in-game HUD show challenge progress; the gate opens after all three succeed. The HUD also shows the current level or challenge, renown, and elapsed time.
+The castle gate stays sealed until Practice, Warden, and Rune Sequence are complete. The header and in-game HUD show challenge progress; the gate opens after all three succeed. A Level 1 victory screen confirms completion and offers **Continue** to face the keep's guardians. Press **R** at any time to restart Level 1 and clear its progress.
+
+The HUD also shows the current level or challenge, renown, and elapsed time.
 
 Choose **Practice at the target**, move nearby, and press **E** to complete the safe practice challenge.
 
@@ -19,4 +21,4 @@ KnightsTrialManager.startTrial("puzzle", "rune-lock");
 KnightsTrialManager.completePuzzleTrial("rune-lock");
 ```
 
-Use `completeCombatTrial(id)` for combat challenges, `failCurrentTrial()` to mark an active trial lost, and `getSnapshot()` to read the current trial and completion lists. Completion records are kept in memory for the current page session.
+Use `completeCombatTrial(id)` for combat challenges, `failCurrentTrial()` to mark an active trial lost, `reset()` to clear progress, and `getSnapshot()` to read the current trial and completion lists. Completion records are kept in memory for the current page session.

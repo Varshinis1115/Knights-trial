@@ -15,6 +15,7 @@
   const overlayTitle = document.getElementById("overlay-title");
   const overlayCopy = document.getElementById("overlay-copy");
   const overlayEyebrow = document.getElementById("overlay-eyebrow");
+  const overlayNote = document.getElementById("overlay-note");
   const objective = document.getElementById("objective");
   const levelElement = document.getElementById("hud-level");
   const trialsElement = document.getElementById("hud-trials");
@@ -129,7 +130,22 @@
     overlayTitle.innerHTML = title;
     overlayCopy.textContent = copy;
     startButton.querySelector("span").textContent = buttonText;
+    overlayNote.textContent = "NO RUSH · PRESS R TO REPLAY LEVEL 1";
+    overlay.classList.remove("level-victory");
     overlay.classList.remove("hidden");
+  }
+
+  function showLevelVictory() {
+    practiceFeedback.hidden = true;
+    objective.textContent = "Level 1 complete. The castle gate is open.";
+    showOverlay(
+      "LEVEL 1 COMPLETE",
+      "The gate<br><em>is open.</em>",
+      "All three courtyard trials are complete. Continue to face the keep's guardians, or press R to replay Level 1.",
+      "Continue"
+    );
+    overlay.classList.add("level-victory");
+    overlayNote.textContent = "CONTINUE OR PRESS R TO REPLAY";
   }
 
   function hideOverlay() {
@@ -195,8 +211,12 @@
       throw new Error("Unable to complete the practice puzzle trial.");
     }
     updateTrialProgress();
-    objective.textContent = "Target practice complete. Press E to repeat or Enter to continue.";
-    setPracticeFeedback("Practice complete! No rush — press E to repeat or Enter to continue.", "success");
+    if (gateUnlocked) {
+      showLevelVictory();
+    } else {
+      objective.textContent = "Target practice complete. Press E to repeat or Enter to continue.";
+      setPracticeFeedback("Practice complete! No rush — press E to repeat or Enter to continue.", "success");
+    }
     updateHud();
   }
 
@@ -217,8 +237,12 @@
       throw new Error("Unable to complete the Warden puzzle trial.");
     }
     updateTrialProgress();
-    objective.textContent = "Warden challenge complete. Press E to repeat or Enter to continue.";
-    setPracticeFeedback("Friendly challenge complete! Press E to replay or Enter to continue.", "success");
+    if (gateUnlocked) {
+      showLevelVictory();
+    } else {
+      objective.textContent = "Warden challenge complete. Press E to repeat or Enter to continue.";
+      setPracticeFeedback("Friendly challenge complete! Press E to replay or Enter to continue.", "success");
+    }
     updateHud();
   }
 
@@ -264,8 +288,12 @@
         throw new Error("Unable to complete the rune sequence trial.");
       }
       updateTrialProgress();
-      objective.textContent = "Rune sequence complete. Press E to replay or Enter for combat.";
-      setPracticeFeedback("Correct sequence! The trial is complete. Press E to replay or Enter for combat.", "success");
+      if (gateUnlocked) {
+        showLevelVictory();
+      } else {
+        objective.textContent = "Rune sequence complete. Press E to replay or Enter for combat.";
+        setPracticeFeedback("Correct sequence! The trial is complete. Press E to replay or Enter for combat.", "success");
+      }
       updateHud();
       return;
     }
@@ -324,6 +352,40 @@
     spawnRound();
     updateHud();
     hideOverlay();
+    lastTime = performance.now();
+  }
+
+  function restartLevel() {
+    trialManager.reset();
+    activeMode = "combat";
+    runeProgress = 0;
+    enemies = [];
+    particles = [];
+    player.x = WIDTH / 2;
+    player.y = HEIGHT / 2;
+    player.health = 5;
+    player.facingX = 1;
+    player.facingY = 0;
+    player.turnPulse = 0;
+    player.attack = 0;
+    player.invulnerable = 0;
+    round = 0;
+    score = 0;
+    elapsed = 0;
+    runElapsed = 0;
+    attackCooldown = 0;
+    transitionTimer = 0;
+    keys.clear();
+    objective.textContent = "Level 1 · Calm training courtyard";
+    practiceFeedback.hidden = true;
+    updateTrialProgress();
+    updateHud();
+    showOverlay(
+      "LEVEL 1 · TRAINING",
+      "The courtyard<br><em>awaits.</em>",
+      "Complete Practice, Warden, and Rune Sequence at your own pace to open the gate.",
+      "Gate locked"
+    );
     lastTime = performance.now();
   }
 
@@ -1035,6 +1097,11 @@
   window.addEventListener("keydown", (event) => {
     const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
     if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", " "].includes(event.key)) event.preventDefault();
+    if (event.code === "KeyR" && !event.repeat) {
+      event.preventDefault();
+      restartLevel();
+      return;
+    }
     keys.add(key);
     if (event.code === "KeyE" && !event.repeat) {
       if (activeMode === "warden") attemptWardenTrial();

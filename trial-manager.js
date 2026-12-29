@@ -49,6 +49,14 @@
     return true;
   }
 
+  function reset() {
+    completedTrials.combat.clear();
+    completedTrials.puzzle.clear();
+    currentTrial = null;
+    gameState = "ready";
+    return getSnapshot();
+  }
+
   function getSnapshot() {
     return {
       currentTrial: currentTrial ? { ...currentTrial } : null,
@@ -77,6 +85,7 @@
     completeCombatTrial,
     completePuzzleTrial,
     failCurrentTrial,
+    reset,
     getSnapshot
   });
 })();

@@ -16,7 +16,7 @@
         <span class="brand-mark" aria-hidden="true">✦</span>
         <span>KNIGHT'S <strong>TRIAL</strong></span>
       </a>
-      <p class="chapter">LEVEL 1 <span>·</span> TRAINING COURTYARD</p>
+      <p class="chapter" id="chapter">LEVEL 1 <span>·</span> TRAINING COURTYARD</p>
       <div class="trial-progress" id="trial-progress" role="group" aria-label="Required trials">
         <span class="trial-chip" data-trial="practice" data-complete="false" aria-label="Practice incomplete" title="Practice">PRACTICE</span>
         <span class="trial-chip" data-trial="opponent" data-complete="false" aria-label="Warden incomplete" title="Warden">WARDEN</span>
@@ -46,14 +46,18 @@
         <div class="practice-feedback" id="practice-feedback" role="status" aria-live="polite" hidden></div>
         <div class="screen-overlay" id="overlay">
           <div class="overlay-content">
-            <span class="eyebrow" id="overlay-eyebrow">LEVEL 1 · TRAINING</span>
-            <h1 id="overlay-title">The courtyard<br><em>awaits.</em></h1>
-            <p id="overlay-copy">Explore the calm courtyard. Complete Practice, Warden, and Rune Sequence at your own pace to open the gate.</p>
-            <button class="start-button" id="start-button" type="button"><span>Enter the arena</span><span aria-hidden="true">↗</span></button>
-            <button class="practice-button" id="practice-button" type="button"><span>Practice at the target</span><kbd>E</kbd></button>
-            <button class="practice-button opponent-button" id="opponent-button" type="button"><span>Challenge the Warden</span><kbd>E</kbd></button>
-            <button class="practice-button opponent-button puzzle-button" id="sequence-button" type="button"><span>Solve the rune sequence</span><kbd>E</kbd></button>
-            <span class="overlay-note" id="overlay-note">NO RUSH · PRESS R TO RESTART LEVEL 1</span>
+            <span class="eyebrow" id="overlay-eyebrow">A SMALL FANTASY ADVENTURE</span>
+            <h1 id="overlay-title">Knight's<br><em>Trial</em></h1>
+            <p id="overlay-copy">Enter the courtyard and begin your trials.</p>
+            <button class="start-button" id="start-button" type="button"><span>Play</span><span aria-hidden="true">↗</span></button>
+            <button class="practice-button level-option" id="level1-button" type="button" hidden><span>Level 1 · Training Courtyard</span><span>PLAY</span></button>
+            <button class="practice-button level-option" id="level2-button" type="button" disabled hidden><span>Level 2 · The Keep</span><span class="level-access">LOCKED</span></button>
+            <button class="practice-button challenge-option" id="practice-button" type="button" hidden><span>Practice at the target</span><kbd>E</kbd></button>
+            <button class="practice-button challenge-option opponent-button" id="opponent-button" type="button" hidden><span>Challenge the Warden</span><kbd>E</kbd></button>
+            <button class="practice-button challenge-option opponent-button puzzle-button" id="sequence-button" type="button" hidden><span>Solve the rune sequence</span><kbd>E</kbd></button>
+            <button class="secondary-button" id="restart-button" type="button" hidden>Restart Level 1</button>
+            <button class="secondary-button" id="title-button" type="button" hidden>Return to Title</button>
+            <span class="overlay-note" id="overlay-note">PRESS PLAY TO BEGIN</span>
           </div>
         </div>
       </div>

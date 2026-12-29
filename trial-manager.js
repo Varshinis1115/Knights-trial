@@ -57,6 +57,12 @@
     return getSnapshot();
   }
 
+  function abandonCurrentTrial() {
+    currentTrial = null;
+    gameState = "ready";
+    return getSnapshot();
+  }
+
   function getSnapshot() {
     return {
       currentTrial: currentTrial ? { ...currentTrial } : null,
@@ -86,6 +92,7 @@
     completePuzzleTrial,
     failCurrentTrial,
     reset,
+    abandonCurrentTrial,
     getSnapshot
   });
 })();

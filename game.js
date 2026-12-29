@@ -5,9 +5,14 @@
   const ctx = canvas.getContext("2d");
   const overlay = document.getElementById("overlay");
   const startButton = document.getElementById("start-button");
+  const level1Button = document.getElementById("level1-button");
+  const level2Button = document.getElementById("level2-button");
+  const level2Access = level2Button.querySelector(".level-access");
   const practiceButton = document.getElementById("practice-button");
   const opponentButton = document.getElementById("opponent-button");
   const sequenceButton = document.getElementById("sequence-button");
+  const restartButton = document.getElementById("restart-button");
+  const titleButton = document.getElementById("title-button");
   const practiceFeedback = document.getElementById("practice-feedback");
   const trialProgressElement = document.getElementById("trial-progress");
   const gateStatusElement = document.getElementById("gate-status");
@@ -16,6 +21,7 @@
   const overlayCopy = document.getElementById("overlay-copy");
   const overlayEyebrow = document.getElementById("overlay-eyebrow");
   const overlayNote = document.getElementById("overlay-note");
+  const chapterElement = document.getElementById("chapter");
   const objective = document.getElementById("objective");
   const levelElement = document.getElementById("hud-level");
   const trialsElement = document.getElementById("hud-trials");
@@ -55,6 +61,8 @@
   let activeMode = "combat";
   let runeProgress = 0;
   let gateUnlocked = false;
+  let currentScreen = "title";
+  let activeLevel = 1;
   let round = 0;
   let score = 0;
   let lastTime = 0;
@@ -90,8 +98,9 @@
     gateStatusElement.setAttribute("aria-label", `Castle gate ${gateUnlocked ? "open" : "sealed"}; ${completedCount} of ${REQUIRED_TRIALS.length} required trials complete`);
     trialProgressElement.setAttribute("aria-label", `${completedCount} of ${REQUIRED_TRIALS.length} required trials complete`);
     trialsElement.textContent = `${completedCount} / ${REQUIRED_TRIALS.length}`;
-    startButton.disabled = !gateUnlocked;
-    startButton.querySelector("span").textContent = gateUnlocked ? "Enter the arena" : "Gate locked";
+    level2Button.disabled = !gateUnlocked;
+    level2Access.textContent = gateUnlocked ? "UNLOCKED" : "LOCKED";
+    level2Button.setAttribute("aria-label", `Level 2 ${gateUnlocked ? "unlocked" : "locked"}`);
   }
 
   function formatRunTime(seconds) {
@@ -126,6 +135,7 @@
   }
 
   function showOverlay(eyebrow, title, copy, buttonText) {
+    if (overlay.contains(document.activeElement)) document.activeElement.blur();
     overlayEyebrow.textContent = eyebrow;
     overlayTitle.innerHTML = title;
     overlayCopy.textContent = copy;
@@ -135,7 +145,69 @@
     overlay.classList.remove("hidden");
   }
 
+  function setOverlayControls(screen) {
+    const primaryScreens = ["title", "level1-victory", "level2-victory", "level2-defeat"];
+    const titleScreens = ["level-select", "level1-menu", "level1-victory", "level2-victory", "level2-defeat"];
+    const restartScreens = ["level1-menu", "level1-victory", "level2-victory", "level2-defeat"];
+
+    startButton.hidden = !primaryScreens.includes(screen);
+    level1Button.hidden = screen !== "level-select";
+    level2Button.hidden = screen !== "level-select";
+    practiceButton.hidden = screen !== "level1-menu";
+    opponentButton.hidden = screen !== "level1-menu";
+    sequenceButton.hidden = screen !== "level1-menu";
+    restartButton.hidden = !restartScreens.includes(screen)
+      || (screen === "level1-menu" && getTrialProgress().completedCount === 0);
+    titleButton.hidden = !titleScreens.includes(screen);
+    restartButton.textContent = activeLevel === 2 ? "Restart Level 2 (R)" : "Restart Level 1 (R)";
+  }
+
+  function showTitleScreen() {
+    currentScreen = "title";
+    activeLevel = 1;
+    chapterElement.textContent = "LEVEL 1 · TRAINING COURTYARD";
+    setOverlayControls(currentScreen);
+    showOverlay(
+      "A SMALL FANTASY ADVENTURE",
+      "Knight's<br><em>Trial</em>",
+      "Complete the calm courtyard trials to unlock the castle keep.",
+      "Play"
+    );
+    overlayNote.textContent = "PRESS PLAY TO BEGIN";
+  }
+
+  function showLevelSelect() {
+    currentScreen = "level-select";
+    chapterElement.textContent = "SELECT YOUR LEVEL";
+    setOverlayControls(currentScreen);
+    showOverlay(
+      "THE JOURNEY BEGINS",
+      "Choose your<br><em>level.</em>",
+      "Level 2 unlocks when all three Level 1 trials are complete.",
+      ""
+    );
+    overlayNote.textContent = gateUnlocked ? "LEVEL 2 UNLOCKED" : "COMPLETE LEVEL 1 TO UNLOCK LEVEL 2";
+  }
+
+  function showLevelOneMenu() {
+    currentScreen = "level1-menu";
+    activeLevel = 1;
+    chapterElement.textContent = "LEVEL 1 · TRAINING COURTYARD";
+    setOverlayControls(currentScreen);
+    showOverlay(
+      "LEVEL 1 · TRAINING",
+      "The courtyard<br><em>awaits.</em>",
+      "Choose a calm courtyard challenge. There is no time limit.",
+      ""
+    );
+    overlayNote.textContent = "NO RUSH · PRESS R TO RESTART LEVEL 1";
+  }
+
   function showLevelVictory() {
+    currentScreen = "level1-victory";
+    activeLevel = 1;
+    chapterElement.textContent = "LEVEL 1 COMPLETE";
+    setOverlayControls(currentScreen);
     practiceFeedback.hidden = true;
     objective.textContent = "Level 1 complete. The castle gate is open.";
     showOverlay(
@@ -145,7 +217,36 @@
       "Continue"
     );
     overlay.classList.add("level-victory");
-    overlayNote.textContent = "CONTINUE OR PRESS R TO REPLAY";
+    overlayNote.textContent = "CONTINUE · RESTART · RETURN TO TITLE";
+  }
+
+  function showLevelTwoVictory() {
+    currentScreen = "level2-victory";
+    activeLevel = 2;
+    chapterElement.textContent = "LEVEL 2 COMPLETE";
+    setOverlayControls(currentScreen);
+    showOverlay(
+      "LEVEL 2 COMPLETE",
+      "The keep<br><em>is yours.</em>",
+      `You leave the keep with ${score} renown. Continue to level select, restart Level 2, or return to the title screen.`,
+      "Continue"
+    );
+    overlay.classList.add("level-victory");
+    overlayNote.textContent = "CONTINUE · RESTART · RETURN TO TITLE";
+  }
+
+  function showLevelTwoDefeat() {
+    currentScreen = "level2-defeat";
+    activeLevel = 2;
+    chapterElement.textContent = "LEVEL 2 · THE KEEP";
+    setOverlayControls(currentScreen);
+    showOverlay(
+      "LEVEL 2",
+      "Try again,<br><em>knight.</em>",
+      "The guardians remain. Retry Level 2, restart it, or return to the title screen.",
+      "Retry Level 2"
+    );
+    overlayNote.textContent = "YOUR LEVEL 1 PROGRESS IS SAVED";
   }
 
   function hideOverlay() {
@@ -325,13 +426,12 @@
 
   function startGame() {
     if (!gateUnlocked) {
-      const progress = getTrialProgress();
-      overlayEyebrow.textContent = "TRIALS REQUIRED";
-      overlayTitle.innerHTML = "The gate<br><em>is sealed.</em>";
-      overlayCopy.textContent = `Complete Practice, Warden, and Rune Sequence to open it (${progress.completedCount}/${progress.total}).`;
-      overlay.classList.remove("hidden");
+      showLevelSelect();
       return;
     }
+    currentScreen = "level2";
+    activeLevel = 2;
+    chapterElement.textContent = "LEVEL 2 · THE KEEP";
     trialManager.startTrial("combat", "keep-guardians");
     activeMode = "combat";
     player.x = WIDTH / 2;
@@ -355,9 +455,11 @@
     lastTime = performance.now();
   }
 
-  function restartLevel() {
+  function restartLevelOne() {
     trialManager.reset();
     activeMode = "combat";
+    currentScreen = "level1-menu";
+    activeLevel = 1;
     runeProgress = 0;
     enemies = [];
     particles = [];
@@ -380,13 +482,57 @@
     practiceFeedback.hidden = true;
     updateTrialProgress();
     updateHud();
-    showOverlay(
-      "LEVEL 1 · TRAINING",
-      "The courtyard<br><em>awaits.</em>",
-      "Complete Practice, Warden, and Rune Sequence at your own pace to open the gate.",
-      "Gate locked"
-    );
+    showLevelOneMenu();
     lastTime = performance.now();
+  }
+
+  function restartLevelTwo() {
+    trialManager.abandonCurrentTrial();
+    activeLevel = 2;
+    activeMode = "combat";
+    startGame();
+  }
+
+  function restartCurrentLevel() {
+    if (activeLevel === 2) restartLevelTwo();
+    else restartLevelOne();
+  }
+
+  function returnToTitle() {
+    trialManager.abandonCurrentTrial();
+    activeMode = "combat";
+    activeLevel = 1;
+    enemies = [];
+    particles = [];
+    player.x = WIDTH / 2;
+    player.y = HEIGHT / 2;
+    player.health = 5;
+    player.facingX = 1;
+    player.facingY = 0;
+    player.turnPulse = 0;
+    player.attack = 0;
+    player.invulnerable = 0;
+    round = 0;
+    score = 0;
+    elapsed = 0;
+    runElapsed = 0;
+    attackCooldown = 0;
+    transitionTimer = 0;
+    runeProgress = 0;
+    keys.clear();
+    objective.textContent = "Level 1 · Calm training courtyard";
+    practiceFeedback.hidden = true;
+    updateTrialProgress();
+    updateHud();
+    showTitleScreen();
+    lastTime = performance.now();
+  }
+
+  function handlePrimaryAction() {
+    if (currentScreen === "title") showLevelSelect();
+    else if (currentScreen === "level1-victory") startGame();
+    else if (currentScreen === "level2-victory") showLevelSelect();
+    else if (currentScreen === "level2-defeat") restartLevelTwo();
   }
 
   function addParticles(x, y, color, count) {
@@ -435,7 +581,7 @@
     if (player.health <= 0) {
       if (!trialManager.failCurrentTrial()) throw new Error("Unable to fail the current combat trial.");
       objective.textContent = "The keep claims another challenger";
-      showOverlay("THE TRIAL IS OVER", "The night<br><em>takes you.</em>", "The guardians remain. Regroup, catch your breath, and try the trial again.", "Try again");
+      showLevelTwoDefeat();
       updateHud();
       return;
     }
@@ -502,7 +648,7 @@
             }
             score += player.health * 50;
             objective.textContent = "The old throne is yours";
-            showOverlay("TRIAL COMPLETE", "The keep<br><em>is yours.</em>", `The guardians fall silent. You leave the keep with ${score} renown and a name worth remembering.`, "Play again");
+            showLevelTwoVictory();
           } else if (transitionTimer <= 0) {
             transitionTimer = 1.25;
             objective.textContent = "The next wave gathers...";
@@ -1097,9 +1243,9 @@
   window.addEventListener("keydown", (event) => {
     const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
     if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", " "].includes(event.key)) event.preventDefault();
-    if (event.code === "KeyR" && !event.repeat) {
+    if (event.code === "KeyR" && !event.repeat && currentScreen !== "title" && currentScreen !== "level-select") {
       event.preventDefault();
-      restartLevel();
+      restartCurrentLevel();
       return;
     }
     keys.add(key);
@@ -1109,20 +1255,28 @@
       else attemptPractice();
     }
     if (event.code === "Space" || key === " ") attack();
-    if (event.key === "Enter" && trialManager.gameState !== "playing") startGame();
+    if (event.key === "Enter" && trialManager.gameState !== "playing") {
+      if (currentScreen === "level1-menu" && overlay.classList.contains("hidden")) showLevelOneMenu();
+      else handlePrimaryAction();
+    }
   });
   window.addEventListener("keyup", (event) => {
     const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
     keys.delete(key);
   });
   window.addEventListener("blur", () => keys.clear());
-  startButton.addEventListener("click", startGame);
+  startButton.addEventListener("click", handlePrimaryAction);
+  level1Button.addEventListener("click", showLevelOneMenu);
+  level2Button.addEventListener("click", startGame);
   practiceButton.addEventListener("click", startPractice);
   opponentButton.addEventListener("click", startWardenTrial);
   sequenceButton.addEventListener("click", startRuneSequence);
+  restartButton.addEventListener("click", restartCurrentLevel);
+  titleButton.addEventListener("click", returnToTitle);
 
   updateTrialProgress();
   updateHud();
+  showTitleScreen();
   lastTime = performance.now();
   requestAnimationFrame(frame);
 })();

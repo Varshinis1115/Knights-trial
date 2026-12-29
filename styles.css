@@ -69,6 +69,35 @@ body::before {
 .chapter span { padding: 0 7px; color: var(--gold); }
 .sound-label { display: flex; align-items: center; gap: 8px; padding-top: 6px; }
 .status-dot { width: 6px; height: 6px; border-radius: 50%; background: #84966c; box-shadow: 0 0 10px #84966c; }
+.trial-progress { display: flex; align-items: center; gap: 8px; padding-top: 6px; }
+.trial-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #858a7d;
+  font-size: 8px;
+  letter-spacing: .08em;
+  white-space: nowrap;
+}
+.trial-chip::before {
+  width: 6px;
+  height: 6px;
+  border: 1px solid #737a6c;
+  border-radius: 50%;
+  content: "";
+}
+.trial-chip[data-complete="true"] { color: #c7dfc5; }
+.trial-chip[data-complete="true"]::before {
+  width: auto;
+  height: auto;
+  border: 0;
+  border-radius: 0;
+  color: #a6d2a8;
+  content: "✓";
+  font-size: 10px;
+}
+.gate-status[data-unlocked="true"] .status-dot { background: #a6d2a8; box-shadow: 0 0 10px #a6d2a8; }
+.gate-status[data-unlocked="false"] .status-dot { background: #b78556; box-shadow: 0 0 8px rgba(183, 133, 86, .65); }
 
 .game-card {
   overflow: hidden;
@@ -128,6 +157,8 @@ h1 em { color: var(--gold); font-weight: 500; }
 }
 .start-button:hover { transform: translateY(-2px); background: #dbc184; }
 .start-button:focus-visible { outline: 2px solid #fff0be; outline-offset: 3px; }
+.start-button:disabled { opacity: .56; cursor: not-allowed; }
+.start-button:disabled:hover { transform: none; background: var(--gold); }
 .practice-button {
   width: 100%;
   display: flex;
@@ -194,6 +225,9 @@ kbd { min-width: 17px; padding: 4px 4px; border: 1px solid #45483d; border-botto
   .masthead { min-height: 45px; }
   .chapter { display: none; }
   .sound-label { font-size: 8px; }
+  .trial-progress { gap: 4px; }
+  .trial-chip { gap: 2px; font-size: 6px; letter-spacing: .04em; }
+  .gate-status { gap: 4px; font-size: 7px; letter-spacing: .08em; }
   .game-topline { height: 54px; padding: 0 14px; }
   .objective { max-width: 53%; font-size: 10px; }
   .stats { gap: 14px; }

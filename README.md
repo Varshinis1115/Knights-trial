@@ -2,6 +2,8 @@
 
 Open `index.html` in a browser to play. `trial-manager.js` tracks the active trial, game state (`ready`, `playing`, `won`, or `lost`), and completed trial IDs in separate `combat` and `puzzle` categories.
 
+The castle gate stays sealed until Practice, Warden, and Rune Sequence are complete. The header shows each challenge's progress and unlocks combat after all three succeed.
+
 Choose **Practice at the target** on the start screen to try the safe timing puzzle: move near the target and press **E** while the marker is in the gold zone. Mistimed or distant attempts can be retried.
 
 Choose **Challenge the Warden** for a separate, non-combat trial. Follow its marked patrol lane, move close, and press **E** when its timing marker enters the gold zone.

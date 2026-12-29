@@ -17,7 +17,14 @@
         <span>KNIGHT'S <strong>TRIAL</strong></span>
       </a>
       <p class="chapter">THE FORGOTTEN KEEP <span>·</span> CHAPTER I</p>
-      <div class="sound-label"><span class="status-dot"></span> THE GATE IS OPEN</div>
+      <div class="trial-progress" id="trial-progress" role="group" aria-label="Required trials">
+        <span class="trial-chip" data-trial="practice" data-complete="false" aria-label="Practice incomplete" title="Practice">PRACTICE</span>
+        <span class="trial-chip" data-trial="opponent" data-complete="false" aria-label="Warden incomplete" title="Warden">WARDEN</span>
+        <span class="trial-chip" data-trial="puzzle" data-complete="false" aria-label="Rune puzzle incomplete" title="Rune puzzle">RUNES</span>
+      </div>
+      <div class="sound-label gate-status" id="gate-status" data-unlocked="false" role="status" aria-live="polite">
+        <span class="status-dot"></span><span id="gate-status-label">GATE SEALED · 0/3</span>
+      </div>
     </header>
 
     <section class="game-card" aria-label="Knight's Trial game">
@@ -38,7 +45,7 @@
           <div class="overlay-content">
             <span class="eyebrow" id="overlay-eyebrow">A TRIAL BY STEEL</span>
             <h1 id="overlay-title">The keep<br><em>awaits.</em></h1>
-            <p id="overlay-copy">Face the keep's guardians, or try a safe timing practice at the training target.</p>
+            <p id="overlay-copy">Complete Practice, Warden, and Rune Sequence to open the gate and face its guardians.</p>
             <button class="start-button" id="start-button" type="button"><span>Enter the arena</span><span aria-hidden="true">↗</span></button>
             <button class="practice-button" id="practice-button" type="button"><span>Practice at the target</span><kbd>E</kbd></button>
             <button class="practice-button opponent-button" id="opponent-button" type="button"><span>Challenge the Warden</span><kbd>E</kbd></button>

@@ -9,6 +9,9 @@
   const opponentButton = document.getElementById("opponent-button");
   const sequenceButton = document.getElementById("sequence-button");
   const practiceFeedback = document.getElementById("practice-feedback");
+  const trialProgressElement = document.getElementById("trial-progress");
+  const gateStatusElement = document.getElementById("gate-status");
+  const gateStatusLabel = document.getElementById("gate-status-label");
   const overlayTitle = document.getElementById("overlay-title");
   const overlayCopy = document.getElementById("overlay-copy");
   const overlayEyebrow = document.getElementById("overlay-eyebrow");
@@ -36,6 +39,11 @@
   ];
   const RUNE_SEQUENCE = ["moon", "star", "crown"];
   const RUNE_REACH = 96;
+  const REQUIRED_TRIALS = [
+    { key: "practice", id: PRACTICE_TRIAL_ID, label: "Practice" },
+    { key: "opponent", id: WARDEN_TRIAL_ID, label: "Warden" },
+    { key: "puzzle", id: RUNE_TRIAL_ID, label: "Rune puzzle" }
+  ];
   const TIMING_WINDOW = { start: .66, end: .84 };
   const keys = new Set();
   const totalRounds = 3;
@@ -44,6 +52,7 @@
   let particles = [];
   let activeMode = "combat";
   let runeProgress = 0;
+  let gateUnlocked = false;
   let round = 0;
   let score = 0;
   let lastTime = 0;
@@ -53,6 +62,36 @@
 
   function setText(element, text) {
     element.textContent = text;
+  }
+
+  function getTrialProgress() {
+    const completed = trialManager.completedTrials.puzzle;
+    const completedCount = REQUIRED_TRIALS.filter((trial) => completed.includes(trial.id)).length;
+    return {
+      completedCount,
+      total: REQUIRED_TRIALS.length
+    };
+  }
+
+  function updateTrialProgress() {
+    const completed = trialManager.completedTrials.puzzle;
+    let completedCount = 0;
+    for (const trial of REQUIRED_TRIALS) {
+      const isComplete = completed.includes(trial.id);
+      if (isComplete) completedCount += 1;
+      const indicator = trialProgressElement.querySelector(`[data-trial="${trial.key}"]`);
+      indicator.dataset.complete = String(isComplete);
+      indicator.setAttribute("aria-label", `${trial.label} ${isComplete ? "complete" : "incomplete"}`);
+    }
+
+    gateUnlocked = completedCount === REQUIRED_TRIALS.length;
+    const progressText = `${completedCount}/${REQUIRED_TRIALS.length}`;
+    gateStatusLabel.textContent = `GATE ${gateUnlocked ? "OPEN" : "SEALED"} · ${progressText}`;
+    gateStatusElement.dataset.unlocked = String(gateUnlocked);
+    gateStatusElement.setAttribute("aria-label", `Castle gate ${gateUnlocked ? "open" : "sealed"}; ${completedCount} of ${REQUIRED_TRIALS.length} required trials complete`);
+    trialProgressElement.setAttribute("aria-label", `${completedCount} of ${REQUIRED_TRIALS.length} required trials complete`);
+    startButton.disabled = !gateUnlocked;
+    startButton.querySelector("span").textContent = gateUnlocked ? "Enter the arena" : "Gate locked";
   }
 
   function updateHud() {
@@ -188,6 +227,7 @@
       if (!trialManager.completePuzzleTrial(PRACTICE_TRIAL_ID)) {
         throw new Error("Unable to complete the practice puzzle trial.");
       }
+      updateTrialProgress();
       objective.textContent = "Press E to repeat or Enter to return to the arena.";
       setPracticeFeedback("Great timing! Press E to practice again or Enter to return to the arena.", "success");
       updateHud();
@@ -215,6 +255,7 @@
       if (!trialManager.completePuzzleTrial(WARDEN_TRIAL_ID)) {
         throw new Error("Unable to complete the Warden puzzle trial.");
       }
+      updateTrialProgress();
       objective.textContent = "Press E to repeat or Enter to return to the arena.";
       setPracticeFeedback("Well timed! Warden trial complete. Press E to replay or Enter for combat.", "success");
       updateHud();
@@ -264,6 +305,7 @@
       if (!trialManager.completePuzzleTrial(RUNE_TRIAL_ID)) {
         throw new Error("Unable to complete the rune sequence trial.");
       }
+      updateTrialProgress();
       objective.textContent = "Rune sequence complete. Press E to replay or Enter for combat.";
       setPracticeFeedback("Correct sequence! The trial is complete. Press E to replay or Enter for combat.", "success");
       updateHud();
@@ -298,6 +340,14 @@
   }
 
   function startGame() {
+    if (!gateUnlocked) {
+      const progress = getTrialProgress();
+      overlayEyebrow.textContent = "TRIALS REQUIRED";
+      overlayTitle.innerHTML = "The gate<br><em>is sealed.</em>";
+      overlayCopy.textContent = `Complete Practice, Warden, and Rune Sequence to open it (${progress.completedCount}/${progress.total}).`;
+      overlay.classList.remove("hidden");
+      return;
+    }
     trialManager.startTrial("combat", "keep-guardians");
     activeMode = "combat";
     player.x = WIDTH / 2;
@@ -583,19 +633,29 @@
     ctx.lineTo(551, 135);
     ctx.closePath();
     ctx.fill();
-    ctx.fillStyle = "#554334";
-    ctx.fillRect(419, 101, 122, 34);
-    for (let x = 430; x <= 530; x += 20) {
-      ctx.fillStyle = "#765d42";
-      ctx.fillRect(x, 102, 10, 32);
-      ctx.fillStyle = "rgba(20, 22, 20, .45)";
-      ctx.fillRect(x + 8, 102, 2, 31);
+    if (gateUnlocked) {
+      const passage = ctx.createLinearGradient(0, 70, 0, 136);
+      passage.addColorStop(0, "#111a1b");
+      passage.addColorStop(1, "#423f32");
+      ctx.fillStyle = passage;
+      ctx.fillRect(413, 77, 134, 58);
+      ctx.fillStyle = "rgba(202, 180, 129, .2)";
+      ctx.fillRect(460, 86, 40, 49);
+    } else {
+      ctx.fillStyle = "#554334";
+      ctx.fillRect(419, 101, 122, 34);
+      for (let x = 430; x <= 530; x += 20) {
+        ctx.fillStyle = "#765d42";
+        ctx.fillRect(x, 102, 10, 32);
+        ctx.fillStyle = "rgba(20, 22, 20, .45)";
+        ctx.fillRect(x + 8, 102, 2, 31);
+      }
+      ctx.fillStyle = "#c2a66a";
+      ctx.fillRect(477, 111, 6, 15);
+      ctx.beginPath();
+      ctx.arc(480, 108, 4, 0, Math.PI * 2);
+      ctx.fill();
     }
-    ctx.fillStyle = "#c2a66a";
-    ctx.fillRect(477, 111, 6, 15);
-    ctx.beginPath();
-    ctx.arc(480, 108, 4, 0, Math.PI * 2);
-    ctx.fill();
 
     for (const x of [364, 596]) {
       ctx.fillStyle = "#c88a46";
@@ -1045,6 +1105,7 @@
   opponentButton.addEventListener("click", startWardenTrial);
   sequenceButton.addEventListener("click", startRuneSequence);
 
+  updateTrialProgress();
   updateHud();
   lastTime = performance.now();
   requestAnimationFrame(frame);

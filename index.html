@@ -16,7 +16,7 @@
         <span class="brand-mark" aria-hidden="true">✦</span>
         <span>KNIGHT'S <strong>TRIAL</strong></span>
       </a>
-      <p class="chapter">THE FORGOTTEN KEEP <span>·</span> CHAPTER I</p>
+      <p class="chapter">LEVEL 1 <span>·</span> TRAINING COURTYARD</p>
       <div class="trial-progress" id="trial-progress" role="group" aria-label="Required trials">
         <span class="trial-chip" data-trial="practice" data-complete="false" aria-label="Practice incomplete" title="Practice">PRACTICE</span>
         <span class="trial-chip" data-trial="opponent" data-complete="false" aria-label="Warden incomplete" title="Warden">WARDEN</span>
@@ -29,12 +29,12 @@
 
     <section class="game-card" aria-label="Knight's Trial game">
       <div class="game-topline">
-        <div class="objective"><span class="objective-icon" aria-hidden="true">⚔</span><span id="objective">Defeat the keep's guardians</span></div>
+        <div class="objective"><span class="objective-icon" aria-hidden="true">⚔</span><span id="objective">Level 1 · Calm training courtyard</span></div>
         <div class="stats game-hud" id="game-hud" role="group" aria-label="Current game status">
-          <div class="stat"><span class="stat-label">LEVEL</span><strong id="hud-level">—</strong></div>
+          <div class="stat"><span class="stat-label">LEVEL</span><strong id="hud-level">1</strong></div>
           <div class="stat"><span class="stat-label">TRIALS</span><strong id="hud-trials">0 / 3</strong></div>
           <div class="stat"><span class="stat-label">RENOWN</span><strong id="hud-score">0000</strong></div>
-          <div class="stat"><span class="stat-label">TIME</span><strong id="hud-timer">00:00</strong></div>
+          <div class="stat"><span class="stat-label">ELAPSED</span><strong id="hud-timer">00:00</strong></div>
           <div class="stat"><span class="stat-label">FOES</span><strong id="hud-guardians">—</strong></div>
         </div>
       </div>
@@ -46,14 +46,14 @@
         <div class="practice-feedback" id="practice-feedback" role="status" aria-live="polite" hidden></div>
         <div class="screen-overlay" id="overlay">
           <div class="overlay-content">
-            <span class="eyebrow" id="overlay-eyebrow">A TRIAL BY STEEL</span>
-            <h1 id="overlay-title">The keep<br><em>awaits.</em></h1>
-            <p id="overlay-copy">Complete Practice, Warden, and Rune Sequence to open the gate and face its guardians.</p>
+            <span class="eyebrow" id="overlay-eyebrow">LEVEL 1 · TRAINING</span>
+            <h1 id="overlay-title">The courtyard<br><em>awaits.</em></h1>
+            <p id="overlay-copy">Explore the calm courtyard. Complete Practice, Warden, and Rune Sequence at your own pace to open the gate.</p>
             <button class="start-button" id="start-button" type="button"><span>Enter the arena</span><span aria-hidden="true">↗</span></button>
             <button class="practice-button" id="practice-button" type="button"><span>Practice at the target</span><kbd>E</kbd></button>
             <button class="practice-button opponent-button" id="opponent-button" type="button"><span>Challenge the Warden</span><kbd>E</kbd></button>
             <button class="practice-button opponent-button puzzle-button" id="sequence-button" type="button"><span>Solve the rune sequence</span><kbd>E</kbd></button>
-            <span class="overlay-note">NO MERCY. NO WAY BACK.</span>
+            <span class="overlay-note">NO RUSH · EXPLORE AT YOUR PACE</span>
           </div>
         </div>
       </div>

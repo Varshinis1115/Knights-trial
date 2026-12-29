@@ -30,14 +30,14 @@
   const PRACTICE_TRIAL_ID = "training-target";
   const WARDEN_TRIAL_ID = "patrol-warden";
   const RUNE_TRIAL_ID = "rune-sequence";
-  const PRACTICE_TARGET = { x: 660, y: 300, radius: 27 };
+  const PRACTICE_TARGET = { x: 230, y: 300, radius: 27 };
   const PRACTICE_REACH = 88;
-  const WARDEN_PATH = { centerX: 660, halfWidth: 105, y: 300 };
+  const WARDEN_POSITION = { x: 450, y: 300 };
   const WARDEN_REACH = 112;
   const RUNES = [
-    { id: "crown", label: "CROWN", x: 330, y: 310 },
-    { id: "moon", label: "MOON", x: 480, y: 310 },
-    { id: "star", label: "STAR", x: 630, y: 310 }
+    { id: "crown", label: "CROWN", x: 610, y: 310 },
+    { id: "moon", label: "MOON", x: 710, y: 310 },
+    { id: "star", label: "STAR", x: 810, y: 310 }
   ];
   const RUNE_SEQUENCE = ["moon", "star", "crown"];
   const RUNE_REACH = 96;
@@ -46,7 +46,6 @@
     { key: "opponent", id: WARDEN_TRIAL_ID, label: "Warden" },
     { key: "puzzle", id: RUNE_TRIAL_ID, label: "Rune puzzle" }
   ];
-  const TIMING_WINDOW = { start: .66, end: .84 };
   const keys = new Set();
   const totalRounds = 3;
   const player = { x: WIDTH / 2, y: HEIGHT / 2, radius: 20, speed: 225, health: 5, facingX: 1, facingY: 0, attack: 0, invulnerable: 0, turnPulse: 0 };
@@ -105,7 +104,7 @@
     const progress = getTrialProgress();
     const modeLabel = activeMode === "warden" ? "WARDEN" : activeMode === "sequence" ? "RUNES" : "PRACTICE";
     levelElement.textContent = trialManager.gameState === "ready"
-      ? "—"
+      ? "1"
       : activeMode === "combat"
         ? `${Math.min(round, totalRounds)} / ${totalRounds}`
         : modeLabel;
@@ -134,6 +133,7 @@
   }
 
   function hideOverlay() {
+    if (overlay.contains(document.activeElement)) document.activeElement.blur();
     overlay.classList.add("hidden");
   }
 
@@ -170,53 +170,11 @@
   }
 
   function startPractice() {
-    resetSafeTrial("practice", PRACTICE_TRIAL_ID, PRACTICE_TARGET.x - 145, PRACTICE_TARGET.y, "Move near the target; press E in the gold timing window.");
-  }
-
-  function getWardenPosition() {
-    return {
-      x: WARDEN_PATH.centerX + Math.sin(elapsed * 1.3) * WARDEN_PATH.halfWidth,
-      y: WARDEN_PATH.y + Math.sin(elapsed * 2.6) * 7
-    };
+    resetSafeTrial("practice", PRACTICE_TRIAL_ID, PRACTICE_TARGET.x - 70, PRACTICE_TARGET.y, "Practice: stand by the target and press E.");
   }
 
   function startWardenTrial() {
-    resetSafeTrial("warden", WARDEN_TRIAL_ID, WARDEN_PATH.centerX - 125, WARDEN_PATH.y, "Stay near the Warden; press E when the marker reaches the gold zone.");
-  }
-
-  function isTimingWindowOpen() {
-    const marker = (elapsed % 2) / 2;
-    return marker >= TIMING_WINDOW.start && marker <= TIMING_WINDOW.end;
-  }
-
-  function getTimingMarker() {
-    return trialManager.gameState === "won"
-      ? (TIMING_WINDOW.start + TIMING_WINDOW.end) / 2
-      : (elapsed % 2) / 2;
-  }
-
-  function drawTimingMeter(x, y, label) {
-    const meterWidth = 116;
-    const meterHeight = 14;
-    const meterX = x - meterWidth / 2;
-    ctx.fillStyle = "rgba(17, 22, 19, .9)";
-    ctx.fillRect(meterX, y, meterWidth, meterHeight);
-    ctx.fillStyle = "rgba(120, 148, 116, .55)";
-    ctx.fillRect(meterX + meterWidth * TIMING_WINDOW.start, y + 2, meterWidth * (TIMING_WINDOW.end - TIMING_WINDOW.start), meterHeight - 4);
-    ctx.strokeStyle = "rgba(223, 214, 184, .7)";
-    ctx.lineWidth = 1;
-    ctx.strokeRect(meterX + .5, y + .5, meterWidth - 1, meterHeight - 1);
-    const markerX = meterX + getTimingMarker() * meterWidth;
-    ctx.strokeStyle = "#fff0c2";
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(markerX, y - 2);
-    ctx.lineTo(markerX, y + meterHeight + 2);
-    ctx.stroke();
-    ctx.fillStyle = "#e5dcc1";
-    ctx.font = "9px 'DM Sans', sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText(label, x, y - 5);
+    resetSafeTrial("warden", WARDEN_TRIAL_ID, WARDEN_POSITION.x - 80, WARDEN_POSITION.y, "Warden: stand nearby and press E to complete the friendly challenge.");
   }
 
   function attemptPractice() {
@@ -233,18 +191,13 @@
       return;
     }
 
-    if (isTimingWindowOpen()) {
-      if (!trialManager.completePuzzleTrial(PRACTICE_TRIAL_ID)) {
-        throw new Error("Unable to complete the practice puzzle trial.");
-      }
-      updateTrialProgress();
-      objective.textContent = "Press E to repeat or Enter to return to the arena.";
-      setPracticeFeedback("Great timing! Press E to practice again or Enter to return to the arena.", "success");
-      updateHud();
-      return;
+    if (!trialManager.completePuzzleTrial(PRACTICE_TRIAL_ID)) {
+      throw new Error("Unable to complete the practice puzzle trial.");
     }
-
-    setPracticeFeedback("Try again — press E while the marker is inside the gold zone.", "retry");
+    updateTrialProgress();
+    objective.textContent = "Target practice complete. Press E to repeat or Enter to continue.";
+    setPracticeFeedback("Practice complete! No rush — press E to repeat or Enter to continue.", "success");
+    updateHud();
   }
 
   function attemptWardenTrial() {
@@ -255,30 +208,25 @@
     }
     if (trialManager.gameState !== "playing") return;
 
-    const warden = getWardenPosition();
-    if (Math.hypot(player.x - warden.x, player.y - warden.y) > WARDEN_REACH) {
-      setPracticeFeedback("Stay close to the Warden, then try the timing challenge again.", "retry");
+    if (Math.hypot(player.x - WARDEN_POSITION.x, player.y - WARDEN_POSITION.y) > WARDEN_REACH) {
+      setPracticeFeedback("Move closer to the Warden, then press E when you're ready.", "retry");
       return;
     }
 
-    if (isTimingWindowOpen()) {
-      if (!trialManager.completePuzzleTrial(WARDEN_TRIAL_ID)) {
-        throw new Error("Unable to complete the Warden puzzle trial.");
-      }
-      updateTrialProgress();
-      objective.textContent = "Press E to repeat or Enter to return to the arena.";
-      setPracticeFeedback("Well timed! Warden trial complete. Press E to replay or Enter for combat.", "success");
-      updateHud();
-      return;
+    if (!trialManager.completePuzzleTrial(WARDEN_TRIAL_ID)) {
+      throw new Error("Unable to complete the Warden puzzle trial.");
     }
-
-    setPracticeFeedback("Not quite — press E when the Warden's marker enters the gold zone.", "retry");
+    updateTrialProgress();
+    objective.textContent = "Warden challenge complete. Press E to repeat or Enter to continue.";
+    setPracticeFeedback("Friendly challenge complete! Press E to replay or Enter to continue.", "success");
+    updateHud();
   }
 
   function startRuneSequence() {
     runeProgress = 0;
-    resetSafeTrial("sequence", RUNE_TRIAL_ID, WIDTH / 2, 405, "CLUE: MOON → STAR → CROWN");
-    setPracticeFeedback("Stand near the first rune and press E to begin.", "info");
+    const firstRune = RUNES.find((rune) => rune.id === RUNE_SEQUENCE[0]);
+    resetSafeTrial("sequence", RUNE_TRIAL_ID, firstRune.x, firstRune.y + 60, "CLUE: MOON → STAR → CROWN");
+    setPracticeFeedback("Start by the Moon switch. Follow the clue at your own pace.", "info");
   }
 
   function attemptRuneSequence() {
@@ -752,33 +700,20 @@
     ctx.arc(x, y, 4, 0, Math.PI * 2);
     ctx.fill();
 
-    drawTimingMeter(x, y - 62, "TIMING");
+    ctx.fillStyle = "#e5dcc1";
+    ctx.font = "10px 'DM Sans', sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("PRACTICE TARGET", x, y - 39);
     ctx.restore();
   }
 
   function drawWardenOpponent() {
-    const { x, y } = getWardenPosition();
-    const trackY = WARDEN_PATH.y + 39;
+    const { x, y } = WARDEN_POSITION;
     ctx.save();
-
-    ctx.strokeStyle = "rgba(195, 174, 126, .55)";
-    ctx.lineWidth = 2;
-    ctx.setLineDash([4, 8]);
-    ctx.beginPath();
-    ctx.moveTo(WARDEN_PATH.centerX - WARDEN_PATH.halfWidth, trackY);
-    ctx.lineTo(WARDEN_PATH.centerX + WARDEN_PATH.halfWidth, trackY);
-    ctx.stroke();
-    ctx.setLineDash([]);
-    for (const endX of [WARDEN_PATH.centerX - WARDEN_PATH.halfWidth, WARDEN_PATH.centerX + WARDEN_PATH.halfWidth]) {
-      ctx.fillStyle = "#c3ae7e";
-      ctx.beginPath();
-      ctx.arc(endX, trackY, 4, 0, Math.PI * 2);
-      ctx.fill();
-    }
 
     ctx.fillStyle = "rgba(0, 0, 0, .3)";
     ctx.beginPath();
-    ctx.ellipse(x, trackY + 1, 25, 7, 0, 0, Math.PI * 2);
+    ctx.ellipse(x, y + 30, 25, 7, 0, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.fillStyle = "#38565a";
@@ -816,7 +751,10 @@
     ctx.lineTo(x + 6, y - 20);
     ctx.stroke();
 
-    drawTimingMeter(x, y - 60, "WARDEN'S CUE");
+    ctx.fillStyle = "#e5dcc1";
+    ctx.font = "10px 'DM Sans', sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("FRIENDLY WARDEN", x, y - 38);
     ctx.restore();
   }
 
@@ -1059,11 +997,9 @@
   function draw() {
     ctx.clearRect(0, 0, WIDTH, HEIGHT);
     drawFloor();
-    if (activeMode === "practice") {
+    if (trialManager.gameState === "ready" || activeMode !== "combat") {
       drawTrainingTarget();
-    } else if (activeMode === "warden") {
       drawWardenOpponent();
-    } else if (activeMode === "sequence") {
       drawRunePuzzle();
     } else {
       for (const enemy of enemies) {

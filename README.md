@@ -2,15 +2,15 @@
 
 Open `index.html` in a browser to play. `trial-manager.js` tracks the active trial, game state (`ready`, `playing`, `won`, or `lost`), and completed trial IDs in separate `combat` and `puzzle` categories.
 
-The castle gate stays sealed until Practice, Warden, and Rune Sequence are complete. The header shows each challenge's progress and unlocks combat after all three succeed.
+Level 1 is a calm, single-screen training courtyard. The target, friendly Warden, and rune switches are visible together and placed for easy access. There are no countdowns or moving blockers; the HUD timer is informational only.
 
-The in-game HUD shows the current level or challenge, completed-trial count, renown, elapsed time, and remaining guardians. The timer resets when a challenge or combat run starts and pauses when it ends.
+The castle gate stays sealed until Practice, Warden, and Rune Sequence are complete. The header and in-game HUD show challenge progress; the gate opens after all three succeed. The HUD also shows the current level or challenge, renown, and elapsed time.
 
-Choose **Practice at the target** on the start screen to try the safe timing puzzle: move near the target and press **E** while the marker is in the gold zone. Mistimed or distant attempts can be retried.
+Choose **Practice at the target**, move nearby, and press **E** to complete the safe practice challenge.
 
-Choose **Challenge the Warden** for a separate, non-combat trial. Follow its marked patrol lane, move close, and press **E** when its timing marker enters the gold zone.
+Choose **Challenge the Warden** for a friendly, non-combat challenge. Move close to the stationary Warden and press **E** when ready.
 
-Choose **Solve the rune sequence** to follow the persistent **Moon → Star → Crown** clue. Move near each symbol and press **E** in order; an incorrect choice resets the sequence and displays feedback.
+Choose **Solve the rune sequence** to follow the persistent **Moon → Star → Crown** clue. Move near each switch and press **E** in order; an incorrect choice resets the sequence and displays feedback.
 
 Puzzle challenges can use the manager independently:
 

@@ -410,6 +410,7 @@
     if (!trialManager.completePuzzleTrial(PRACTICE_TRIAL_ID)) {
       throw new Error("Unable to complete the practice puzzle trial.");
     }
+    score += 100;
     updateTrialProgress();
     if (gateUnlocked) {
       showLevelVictory();
@@ -436,6 +437,7 @@
     if (!trialManager.completePuzzleTrial(WARDEN_TRIAL_ID)) {
       throw new Error("Unable to complete the Warden puzzle trial.");
     }
+    score += 100;
     updateTrialProgress();
     if (gateUnlocked) {
       showLevelVictory();
@@ -487,6 +489,7 @@
       if (!trialManager.completePuzzleTrial(RUNE_TRIAL_ID)) {
         throw new Error("Unable to complete the rune sequence trial.");
       }
+      score += 100;
       updateTrialProgress();
       if (gateUnlocked) {
         showLevelVictory();

@@ -16,10 +16,10 @@
 
   const WIDTH = canvas.width;
   const HEIGHT = canvas.height;
-  const ARENA_BOUNDS = { left: 82, right: WIDTH - 82, top: 148, bottom: HEIGHT - 75 };
+  const ARENA_BOUNDS = { left: 93, right: WIDTH - 93, top: 154, bottom: HEIGHT - 78 };
   const keys = new Set();
   const totalRounds = 3;
-  const player = { x: WIDTH / 2, y: HEIGHT / 2, radius: 15, speed: 225, health: 5, facingX: 1, facingY: 0, attack: 0, invulnerable: 0 };
+  const player = { x: WIDTH / 2, y: HEIGHT / 2, radius: 20, speed: 225, health: 5, facingX: 1, facingY: 0, attack: 0, invulnerable: 0 };
   let enemies = [];
   let particles = [];
   let round = 0;
@@ -29,7 +29,6 @@
   let elapsed = 0;
   let attackCooldown = 0;
   let transitionTimer = 0;
-  let hitFlash = 0;
 
   function setText(element, text) {
     element.textContent = text;
@@ -144,7 +143,6 @@
     if (player.invulnerable > 0) return;
     player.health -= 1;
     player.invulnerable = 1.05;
-    hitFlash = .18;
     addParticles(player.x, player.y, "#cf6250", 10);
     updateHud();
     if (player.health <= 0) {
@@ -164,7 +162,6 @@
     attackCooldown = Math.max(0, attackCooldown - delta);
     player.attack = Math.max(0, player.attack - delta);
     player.invulnerable = Math.max(0, player.invulnerable - delta);
-    hitFlash = Math.max(0, hitFlash - delta);
 
     if (state === "playing") {
       let moveX = 0;
@@ -179,10 +176,12 @@
         moveY /= length;
         player.facingX = moveX;
         player.facingY = moveY;
-        player.x += moveX * player.speed * delta;
-        player.y += moveY * player.speed * delta;
-        player.x = Math.max(ARENA_BOUNDS.left, Math.min(ARENA_BOUNDS.right, player.x));
-        player.y = Math.max(ARENA_BOUNDS.top, Math.min(ARENA_BOUNDS.bottom, player.y));
+        const nextX = Math.max(ARENA_BOUNDS.left, Math.min(ARENA_BOUNDS.right, player.x + moveX * player.speed * delta));
+        const nextY = Math.max(ARENA_BOUNDS.top, Math.min(ARENA_BOUNDS.bottom, player.y + moveY * player.speed * delta));
+        const collidesAtX = enemies.some((enemy) => Math.hypot(nextX - enemy.x, player.y - enemy.y) < player.radius + enemy.radius);
+        if (!collidesAtX) player.x = nextX;
+        const collidesAtY = enemies.some((enemy) => Math.hypot(player.x - enemy.x, nextY - enemy.y) < player.radius + enemy.radius);
+        if (!collidesAtY) player.y = nextY;
       }
 
       for (const enemy of enemies) {
@@ -418,73 +417,157 @@
     ctx.fillRect(55, 116, WIDTH - 110, 374);
   }
 
-  function drawKnight(x, y, facingX, facingY, isPlayer, flash, attackTimer) {
+  function drawKnight(x, y, facingX, facingY, enemy) {
     ctx.save();
     ctx.translate(x, y);
-    const blink = isPlayer && player.invulnerable > 0 && Math.floor(elapsed * 18) % 2 === 0;
-    if (!blink) {
-      ctx.fillStyle = "rgba(0, 0, 0, .32)";
-      ctx.beginPath();
-      ctx.ellipse(0, 10, 18, 9, 0, 0, Math.PI * 2);
-      ctx.fill();
+    ctx.fillStyle = "rgba(0, 0, 0, .38)";
+    ctx.beginPath();
+    ctx.ellipse(0, 10, 18, 9, 0, 0, Math.PI * 2);
+    ctx.fill();
 
-      ctx.fillStyle = flash > 0 ? "#f1d998" : (isPlayer ? "#b3b7a2" : "#853f37");
+    ctx.fillStyle = enemy.flash > 0 ? "#f1d998" : "#853f37";
+    ctx.beginPath();
+    ctx.arc(0, 0, 15, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#602f2c";
+    ctx.beginPath();
+    ctx.ellipse(0, 4, 10, 9, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.save();
+    ctx.rotate(Math.atan2(facingY, facingX));
+    ctx.fillStyle = "#a75a49";
+    ctx.beginPath();
+    ctx.arc(2, -5, 8, Math.PI, Math.PI * 2);
+    ctx.lineTo(10, 0);
+    ctx.lineTo(-7, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = "#512b2a";
+    ctx.fillRect(3, -6, 7, 4);
+    ctx.fillStyle = "#e5b867";
+    ctx.fillRect(6, -5, 2, 2);
+    ctx.restore();
+
+    const maxHealth = round === 3 ? 3 : 2;
+    ctx.fillStyle = "rgba(20, 18, 15, .8)";
+    ctx.fillRect(-13, -25, 26, 4);
+    ctx.fillStyle = "#c09a5f";
+    ctx.fillRect(-12, -24, 24 * enemy.health / maxHealth, 2);
+    ctx.restore();
+  }
+
+  function drawPlayer() {
+    ctx.save();
+    ctx.translate(player.x, player.y);
+
+    ctx.fillStyle = "rgba(64, 224, 187, .12)";
+    ctx.strokeStyle = "rgba(143, 255, 219, .85)";
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([3, 3]);
+    ctx.beginPath();
+    ctx.arc(0, 0, player.radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    const blink = player.invulnerable > 0 && Math.floor(elapsed * 18) % 2 === 0;
+    if (!blink) {
+      ctx.fillStyle = "rgba(0, 0, 0, .45)";
       ctx.beginPath();
-      ctx.arc(0, 0, isPlayer ? 14 : 15, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = isPlayer ? "#707a69" : "#602f2c";
-      ctx.beginPath();
-      ctx.ellipse(0, 4, 10, 9, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 10, 19, 9, 0, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.save();
-      ctx.rotate(Math.atan2(facingY, facingX));
-      ctx.fillStyle = isPlayer ? "#d4d0b9" : "#a75a49";
+      ctx.rotate(Math.atan2(player.facingY, player.facingX));
+      ctx.scale(1.15, 1.15);
+
+      ctx.fillStyle = "#792f35";
+      ctx.strokeStyle = "#e0b96c";
+      ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.arc(2, -5, 8, Math.PI, Math.PI * 2);
-      ctx.lineTo(10, 0);
-      ctx.lineTo(-7, 0);
+      ctx.moveTo(-6, -8);
+      ctx.lineTo(-14, -7);
+      ctx.lineTo(-18, 0);
+      ctx.lineTo(-14, 8);
+      ctx.lineTo(-6, 9);
       ctx.closePath();
       ctx.fill();
-      ctx.fillStyle = isPlayer ? "#6f796d" : "#512b2a";
-      ctx.fillRect(3, -6, 7, 4);
-      ctx.fillStyle = "#e4c979";
-      ctx.fillRect(6, -5, 2, 2);
-      ctx.restore();
+      ctx.stroke();
 
-      if (isPlayer) {
-        ctx.strokeStyle = "#e6e0cc";
-        ctx.lineWidth = 3;
-        ctx.lineCap = "round";
+      ctx.fillStyle = "#e5e9e4";
+      ctx.strokeStyle = "#34444d";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-8, -10);
+      ctx.lineTo(3, -12);
+      ctx.lineTo(10, -7);
+      ctx.lineTo(11, 6);
+      ctx.lineTo(5, 11);
+      ctx.lineTo(-7, 9);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#3e7190";
+      ctx.beginPath();
+      ctx.moveTo(-4, -8);
+      ctx.lineTo(4, -8);
+      ctx.lineTo(7, 5);
+      ctx.lineTo(0, 9);
+      ctx.lineTo(-6, 5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "#e7c472";
+      ctx.fillRect(-2, -2, 5, 3);
+
+      ctx.fillStyle = "#cbd4d2";
+      ctx.strokeStyle = "#34444d";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(5, 0, 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#34444d";
+      ctx.fillRect(6, -3, 8, 3);
+      ctx.fillStyle = "#f4d37d";
+      ctx.fillRect(11, -2, 3, 1);
+      ctx.strokeStyle = "#e7c472";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(2, -8);
+      ctx.lineTo(6, -12);
+      ctx.lineTo(9, -8);
+      ctx.stroke();
+
+      ctx.strokeStyle = "#f0e7c9";
+      ctx.lineWidth = 2.5;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(11, 7);
+      ctx.lineTo(25, -8);
+      ctx.stroke();
+      ctx.strokeStyle = "#bd9658";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(9, 3);
+      ctx.lineTo(14, 9);
+      ctx.stroke();
+
+      if (player.attack > 0) {
+        ctx.strokeStyle = `rgba(238, 218, 156, ${player.attack / .22})`;
+        ctx.lineWidth = 4;
         ctx.beginPath();
-        ctx.moveTo(facingX * 9, facingY * 9);
-        ctx.lineTo(facingX * 17, facingY * 17);
+        ctx.arc(0, 0, 38, -.9, .9);
         ctx.stroke();
-        if (attackTimer > 0) {
-          const angle = Math.atan2(facingY, facingX);
-          ctx.strokeStyle = `rgba(238, 218, 156, ${attackTimer / .22})`;
-          ctx.lineWidth = 4;
-          ctx.beginPath();
-          ctx.arc(0, 0, 38, angle - .9, angle + .9);
-          ctx.stroke();
-          ctx.fillStyle = "rgba(244, 221, 161, .09)";
-          ctx.beginPath();
-          ctx.moveTo(0, 0);
-          ctx.arc(0, 0, 42, angle - .75, angle + .75);
-          ctx.closePath();
-          ctx.fill();
-        }
-      } else {
-        ctx.fillStyle = "#e5b867";
-        ctx.fillRect(-4, -7, 2, 2);
-        ctx.fillRect(3, -7, 2, 2);
-        ctx.fillStyle = "rgba(20, 18, 15, .72)";
-        ctx.fillRect(-13, -25, 26, 3);
-        ctx.fillStyle = "#b7654f";
-        ctx.fillRect(-12, -24, 24 * (flash > 0 ? 1 : 1), 1);
-        ctx.fillStyle = "#c09a5f";
-        ctx.fillRect(-12, -25, 24 * (enemies.find((enemy) => enemy.x === x && enemy.y === y)?.health || 1) / (round === 3 ? 3 : 2), 2);
+        ctx.fillStyle = "rgba(244, 221, 161, .09)";
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.arc(0, 0, 42, -.75, .75);
+        ctx.closePath();
+        ctx.fill();
       }
+      ctx.restore();
     }
     ctx.restore();
   }
@@ -496,9 +579,9 @@
       const dx = player.x - enemy.x;
       const dy = player.y - enemy.y;
       const length = Math.hypot(dx, dy) || 1;
-      drawKnight(enemy.x, enemy.y, dx / length, dy / length, false, enemy.flash, 0);
+      drawKnight(enemy.x, enemy.y, dx / length, dy / length, enemy);
     }
-    drawKnight(player.x, player.y, player.facingX, player.facingY, true, hitFlash, player.attack);
+    drawPlayer();
 
     for (const particle of particles) {
       ctx.globalAlpha = Math.max(0, particle.life / particle.maxLife);

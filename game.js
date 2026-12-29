@@ -6,6 +6,7 @@
   const overlay = document.getElementById("overlay");
   const startButton = document.getElementById("start-button");
   const practiceButton = document.getElementById("practice-button");
+  const opponentButton = document.getElementById("opponent-button");
   const practiceFeedback = document.getElementById("practice-feedback");
   const overlayTitle = document.getElementById("overlay-title");
   const overlayCopy = document.getElementById("overlay-copy");
@@ -21,8 +22,11 @@
   const HEIGHT = canvas.height;
   const ARENA_BOUNDS = { left: 93, right: WIDTH - 93, top: 154, bottom: HEIGHT - 78 };
   const PRACTICE_TRIAL_ID = "training-target";
+  const WARDEN_TRIAL_ID = "patrol-warden";
   const PRACTICE_TARGET = { x: 660, y: 300, radius: 27 };
   const PRACTICE_REACH = 88;
+  const WARDEN_PATH = { centerX: 660, halfWidth: 105, y: 300 };
+  const WARDEN_REACH = 112;
   const TIMING_WINDOW = { start: .66, end: .84 };
   const keys = new Set();
   const totalRounds = 3;
@@ -45,8 +49,8 @@
     if (trialManager.gameState === "ready") {
       roundLabel.textContent = "— / 3";
       guardiansLabel.textContent = "—";
-    } else if (activeMode === "practice") {
-      roundLabel.textContent = "PRACTICE";
+    } else if (activeMode !== "combat") {
+      roundLabel.textContent = activeMode === "warden" ? "WARDEN" : "PRACTICE";
       guardiansLabel.textContent = "—";
     } else {
       roundLabel.textContent = `${Math.min(round, totalRounds)} / ${totalRounds}`;
@@ -81,11 +85,11 @@
     practiceFeedback.hidden = false;
   }
 
-  function startPractice() {
-    trialManager.startTrial("puzzle", PRACTICE_TRIAL_ID);
-    activeMode = "practice";
-    player.x = PRACTICE_TARGET.x - 145;
-    player.y = PRACTICE_TARGET.y;
+  function resetSafeTrial(mode, trialId, x, y, objectiveText) {
+    trialManager.startTrial("puzzle", trialId);
+    activeMode = mode;
+    player.x = x;
+    player.y = y;
     player.health = 5;
     player.facingX = 1;
     player.facingY = 0;
@@ -99,11 +103,61 @@
     transitionTimer = 0;
     elapsed = 0;
     keys.clear();
-    objective.textContent = "Move near the target; press E in the gold timing window.";
+    objective.textContent = objectiveText;
     practiceFeedback.hidden = true;
     updateHud();
     hideOverlay();
     lastTime = performance.now();
+  }
+
+  function startPractice() {
+    resetSafeTrial("practice", PRACTICE_TRIAL_ID, PRACTICE_TARGET.x - 145, PRACTICE_TARGET.y, "Move near the target; press E in the gold timing window.");
+  }
+
+  function getWardenPosition() {
+    return {
+      x: WARDEN_PATH.centerX + Math.sin(elapsed * 1.3) * WARDEN_PATH.halfWidth,
+      y: WARDEN_PATH.y + Math.sin(elapsed * 2.6) * 7
+    };
+  }
+
+  function startWardenTrial() {
+    resetSafeTrial("warden", WARDEN_TRIAL_ID, WARDEN_PATH.centerX - 125, WARDEN_PATH.y, "Stay near the Warden; press E when the marker reaches the gold zone.");
+  }
+
+  function isTimingWindowOpen() {
+    const marker = (elapsed % 2) / 2;
+    return marker >= TIMING_WINDOW.start && marker <= TIMING_WINDOW.end;
+  }
+
+  function getTimingMarker() {
+    return trialManager.gameState === "won"
+      ? (TIMING_WINDOW.start + TIMING_WINDOW.end) / 2
+      : (elapsed % 2) / 2;
+  }
+
+  function drawTimingMeter(x, y, label) {
+    const meterWidth = 116;
+    const meterHeight = 14;
+    const meterX = x - meterWidth / 2;
+    ctx.fillStyle = "rgba(17, 22, 19, .9)";
+    ctx.fillRect(meterX, y, meterWidth, meterHeight);
+    ctx.fillStyle = "rgba(120, 148, 116, .55)";
+    ctx.fillRect(meterX + meterWidth * TIMING_WINDOW.start, y + 2, meterWidth * (TIMING_WINDOW.end - TIMING_WINDOW.start), meterHeight - 4);
+    ctx.strokeStyle = "rgba(223, 214, 184, .7)";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(meterX + .5, y + .5, meterWidth - 1, meterHeight - 1);
+    const markerX = meterX + getTimingMarker() * meterWidth;
+    ctx.strokeStyle = "#fff0c2";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(markerX, y - 2);
+    ctx.lineTo(markerX, y + meterHeight + 2);
+    ctx.stroke();
+    ctx.fillStyle = "#e5dcc1";
+    ctx.font = "9px 'DM Sans', sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(label, x, y - 5);
   }
 
   function attemptPractice() {
@@ -120,8 +174,7 @@
       return;
     }
 
-    const marker = (elapsed % 2) / 2;
-    if (marker >= TIMING_WINDOW.start && marker <= TIMING_WINDOW.end) {
+    if (isTimingWindowOpen()) {
       if (!trialManager.completePuzzleTrial(PRACTICE_TRIAL_ID)) {
         throw new Error("Unable to complete the practice puzzle trial.");
       }
@@ -132,6 +185,33 @@
     }
 
     setPracticeFeedback("Try again — press E while the marker is inside the gold zone.", "retry");
+  }
+
+  function attemptWardenTrial() {
+    if (activeMode !== "warden") return;
+    if (trialManager.gameState === "won") {
+      startWardenTrial();
+      return;
+    }
+    if (trialManager.gameState !== "playing") return;
+
+    const warden = getWardenPosition();
+    if (Math.hypot(player.x - warden.x, player.y - warden.y) > WARDEN_REACH) {
+      setPracticeFeedback("Stay close to the Warden, then try the timing challenge again.", "retry");
+      return;
+    }
+
+    if (isTimingWindowOpen()) {
+      if (!trialManager.completePuzzleTrial(WARDEN_TRIAL_ID)) {
+        throw new Error("Unable to complete the Warden puzzle trial.");
+      }
+      objective.textContent = "Press E to repeat or Enter to return to the arena.";
+      setPracticeFeedback("Well timed! Warden trial complete. Press E to replay or Enter for combat.", "success");
+      updateHud();
+      return;
+    }
+
+    setPracticeFeedback("Not quite — press E when the Warden's marker enters the gold zone.", "retry");
   }
 
   function spawnRound() {
@@ -539,31 +619,71 @@
     ctx.arc(x, y, 4, 0, Math.PI * 2);
     ctx.fill();
 
-    const meterWidth = 116;
-    const meterHeight = 14;
-    const meterX = x - meterWidth / 2;
-    const meterY = y - 62;
-    ctx.fillStyle = "rgba(17, 22, 19, .9)";
-    ctx.fillRect(meterX, meterY, meterWidth, meterHeight);
-    ctx.fillStyle = "rgba(120, 148, 116, .42)";
-    ctx.fillRect(meterX + meterWidth * TIMING_WINDOW.start, meterY + 2, meterWidth * (TIMING_WINDOW.end - TIMING_WINDOW.start), meterHeight - 4);
-    ctx.strokeStyle = "rgba(223, 214, 184, .7)";
-    ctx.lineWidth = 1;
-    ctx.strokeRect(meterX + .5, meterY + .5, meterWidth - 1, meterHeight - 1);
-    const marker = trialManager.gameState === "won"
-      ? (TIMING_WINDOW.start + TIMING_WINDOW.end) / 2
-      : (elapsed % 2) / 2;
-    const markerX = meterX + marker * meterWidth;
-    ctx.strokeStyle = "#fff0c2";
-    ctx.lineWidth = 3;
+    drawTimingMeter(x, y - 62, "TIMING");
+    ctx.restore();
+  }
+
+  function drawWardenOpponent() {
+    const { x, y } = getWardenPosition();
+    const trackY = WARDEN_PATH.y + 39;
+    ctx.save();
+
+    ctx.strokeStyle = "rgba(195, 174, 126, .55)";
+    ctx.lineWidth = 2;
+    ctx.setLineDash([4, 8]);
     ctx.beginPath();
-    ctx.moveTo(markerX, meterY - 2);
-    ctx.lineTo(markerX, meterY + meterHeight + 2);
+    ctx.moveTo(WARDEN_PATH.centerX - WARDEN_PATH.halfWidth, trackY);
+    ctx.lineTo(WARDEN_PATH.centerX + WARDEN_PATH.halfWidth, trackY);
     ctx.stroke();
-    ctx.fillStyle = "#e5dcc1";
-    ctx.font = "9px 'DM Sans', sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText("TIMING", x, meterY - 5);
+    ctx.setLineDash([]);
+    for (const endX of [WARDEN_PATH.centerX - WARDEN_PATH.halfWidth, WARDEN_PATH.centerX + WARDEN_PATH.halfWidth]) {
+      ctx.fillStyle = "#c3ae7e";
+      ctx.beginPath();
+      ctx.arc(endX, trackY, 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.fillStyle = "rgba(0, 0, 0, .3)";
+    ctx.beginPath();
+    ctx.ellipse(x, trackY + 1, 25, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#38565a";
+    ctx.strokeStyle = "#b7c49a";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x - 13, y - 8);
+    ctx.lineTo(x - 19, y + 14);
+    ctx.lineTo(x - 10, y + 10);
+    ctx.lineTo(x, y + 17);
+    ctx.lineTo(x + 10, y + 10);
+    ctx.lineTo(x + 19, y + 14);
+    ctx.lineTo(x + 13, y - 8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#d7d1b5";
+    ctx.beginPath();
+    ctx.arc(x, y - 10, 12, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#506866";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = "#6f9b87";
+    ctx.beginPath();
+    ctx.arc(x - 4, y - 10, 2, 0, Math.PI * 2);
+    ctx.arc(x + 4, y - 10, 2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#d7b86f";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x - 6, y - 20);
+    ctx.lineTo(x, y - 27);
+    ctx.lineTo(x + 6, y - 20);
+    ctx.stroke();
+
+    drawTimingMeter(x, y - 60, "WARDEN'S CUE");
     ctx.restore();
   }
 
@@ -735,6 +855,8 @@
     drawFloor();
     if (activeMode === "practice") {
       drawTrainingTarget();
+    } else if (activeMode === "warden") {
+      drawWardenOpponent();
     } else {
       for (const enemy of enemies) {
         const dx = player.x - enemy.x;
@@ -770,7 +892,10 @@
     const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
     if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", " "].includes(event.key)) event.preventDefault();
     keys.add(key);
-    if (event.code === "KeyE" && !event.repeat) attemptPractice();
+    if (event.code === "KeyE" && !event.repeat) {
+      if (activeMode === "warden") attemptWardenTrial();
+      else attemptPractice();
+    }
     if (event.code === "Space" || key === " ") attack();
     if (event.key === "Enter" && trialManager.gameState !== "playing") startGame();
   });
@@ -781,6 +906,7 @@
   window.addEventListener("blur", () => keys.clear());
   startButton.addEventListener("click", startGame);
   practiceButton.addEventListener("click", startPractice);
+  opponentButton.addEventListener("click", startWardenTrial);
 
   updateHud();
   lastTime = performance.now();

@@ -145,6 +145,7 @@ h1 em { color: var(--gold); font-weight: 500; }
 .practice-button:hover { color: #f1dfb2; }
 .practice-button:focus-visible { outline: 2px solid #fff0be; outline-offset: 3px; }
 .practice-button kbd { color: var(--gold); }
+.opponent-button { margin-top: 0; }
 .overlay-note { display: block; margin-top: 16px; color: rgba(220, 214, 194, .52); font-size: 8px; letter-spacing: .2em; }
 
 .practice-feedback {
@@ -229,6 +230,12 @@ kbd { min-width: 17px; padding: 4px 4px; border: 1px solid #45483d; border-botto
   .game-footer { min-height: 50px; padding: 0 16px; }
   .controls { gap: 8px; }
   .key-hint { gap: 3px; }
+  .screen-overlay { padding: 4%; }
+  h1 { margin: 4px 0; font-size: clamp(25px, 3.4vw, 32px); }
+  .overlay-content p { margin-bottom: 8px; }
+  .start-button { padding: 9px 12px; }
+  .practice-button { margin-top: 2px; padding: 5px 1px; }
+  .overlay-note { display: none; }
   .page-note { display: none; }
   .overlay-content { width: min(340px, 74%); }
   .eyebrow { font-size: 8px; }

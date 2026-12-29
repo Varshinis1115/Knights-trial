@@ -5,6 +5,8 @@
   const ctx = canvas.getContext("2d");
   const overlay = document.getElementById("overlay");
   const startButton = document.getElementById("start-button");
+  const practiceButton = document.getElementById("practice-button");
+  const practiceFeedback = document.getElementById("practice-feedback");
   const overlayTitle = document.getElementById("overlay-title");
   const overlayCopy = document.getElementById("overlay-copy");
   const overlayEyebrow = document.getElementById("overlay-eyebrow");
@@ -18,11 +20,16 @@
   const WIDTH = canvas.width;
   const HEIGHT = canvas.height;
   const ARENA_BOUNDS = { left: 93, right: WIDTH - 93, top: 154, bottom: HEIGHT - 78 };
+  const PRACTICE_TRIAL_ID = "training-target";
+  const PRACTICE_TARGET = { x: 660, y: 300, radius: 27 };
+  const PRACTICE_REACH = 88;
+  const TIMING_WINDOW = { start: .66, end: .84 };
   const keys = new Set();
   const totalRounds = 3;
   const player = { x: WIDTH / 2, y: HEIGHT / 2, radius: 20, speed: 225, health: 5, facingX: 1, facingY: 0, attack: 0, invulnerable: 0, turnPulse: 0 };
   let enemies = [];
   let particles = [];
+  let activeMode = "combat";
   let round = 0;
   let score = 0;
   let lastTime = 0;
@@ -35,8 +42,16 @@
   }
 
   function updateHud() {
-    roundLabel.textContent = trialManager.gameState === "ready" ? "— / 3" : `${Math.min(round, totalRounds)} / ${totalRounds}`;
-    guardiansLabel.textContent = trialManager.gameState === "ready" ? "—" : String(enemies.length).padStart(2, "0");
+    if (trialManager.gameState === "ready") {
+      roundLabel.textContent = "— / 3";
+      guardiansLabel.textContent = "—";
+    } else if (activeMode === "practice") {
+      roundLabel.textContent = "PRACTICE";
+      guardiansLabel.textContent = "—";
+    } else {
+      roundLabel.textContent = `${Math.min(round, totalRounds)} / ${totalRounds}`;
+      guardiansLabel.textContent = String(enemies.length).padStart(2, "0");
+    }
     scoreElement.textContent = String(score).padStart(4, "0");
     heartsElement.replaceChildren();
     for (let i = 0; i < 5; i += 1) {
@@ -58,6 +73,65 @@
 
   function hideOverlay() {
     overlay.classList.add("hidden");
+  }
+
+  function setPracticeFeedback(message, result) {
+    practiceFeedback.textContent = message;
+    practiceFeedback.dataset.result = result;
+    practiceFeedback.hidden = false;
+  }
+
+  function startPractice() {
+    trialManager.startTrial("puzzle", PRACTICE_TRIAL_ID);
+    activeMode = "practice";
+    player.x = PRACTICE_TARGET.x - 145;
+    player.y = PRACTICE_TARGET.y;
+    player.health = 5;
+    player.facingX = 1;
+    player.facingY = 0;
+    player.turnPulse = 0;
+    player.attack = 0;
+    player.invulnerable = 0;
+    attackCooldown = 0;
+    enemies = [];
+    particles = [];
+    round = 0;
+    transitionTimer = 0;
+    elapsed = 0;
+    keys.clear();
+    objective.textContent = "Move near the target; press E in the gold timing window.";
+    practiceFeedback.hidden = true;
+    updateHud();
+    hideOverlay();
+    lastTime = performance.now();
+  }
+
+  function attemptPractice() {
+    if (activeMode !== "practice") return;
+    if (trialManager.gameState === "won") {
+      startPractice();
+      return;
+    }
+    if (trialManager.gameState !== "playing") return;
+
+    const distance = Math.hypot(player.x - PRACTICE_TARGET.x, player.y - PRACTICE_TARGET.y);
+    if (distance > PRACTICE_REACH) {
+      setPracticeFeedback("Too far away — move closer to the target, then try again.", "retry");
+      return;
+    }
+
+    const marker = (elapsed % 2) / 2;
+    if (marker >= TIMING_WINDOW.start && marker <= TIMING_WINDOW.end) {
+      if (!trialManager.completePuzzleTrial(PRACTICE_TRIAL_ID)) {
+        throw new Error("Unable to complete the practice puzzle trial.");
+      }
+      objective.textContent = "Press E to repeat or Enter to return to the arena.";
+      setPracticeFeedback("Great timing! Press E to practice again or Enter to return to the arena.", "success");
+      updateHud();
+      return;
+    }
+
+    setPracticeFeedback("Try again — press E while the marker is inside the gold zone.", "retry");
   }
 
   function spawnRound() {
@@ -85,6 +159,7 @@
 
   function startGame() {
     trialManager.startTrial("combat", "keep-guardians");
+    activeMode = "combat";
     player.x = WIDTH / 2;
     player.y = HEIGHT / 2;
     player.health = 5;
@@ -97,6 +172,8 @@
     attackCooldown = 0;
     transitionTimer = 0;
     particles = [];
+    practiceFeedback.hidden = true;
+    keys.clear();
     spawnRound();
     updateHud();
     hideOverlay();
@@ -116,7 +193,7 @@
   }
 
   function attack() {
-    if (trialManager.gameState !== "playing" || attackCooldown > 0) return;
+    if (activeMode !== "combat" || trialManager.gameState !== "playing" || attackCooldown > 0) return;
     attackCooldown = .42;
     player.attack = .22;
     const reach = 58;
@@ -187,41 +264,45 @@
         if (!collidesAtY) player.y = nextY;
       }
 
-      for (const enemy of enemies) {
-        enemy.flash = Math.max(0, enemy.flash - delta);
-        enemy.attackCooldown -= delta;
-        const dx = player.x - enemy.x;
-        const dy = player.y - enemy.y;
-        const distance = Math.hypot(dx, dy) || 1;
-        if (distance > player.radius + enemy.radius + 5) {
-          enemy.x += (dx / distance) * enemy.speed * delta;
-          enemy.y += (dy / distance) * enemy.speed * delta;
-          enemy.x = Math.max(ARENA_BOUNDS.left, Math.min(ARENA_BOUNDS.right, enemy.x));
-          enemy.y = Math.max(ARENA_BOUNDS.top, Math.min(ARENA_BOUNDS.bottom, enemy.y));
-        } else if (enemy.attackCooldown <= 0) {
-          enemy.attackCooldown = 1.1 + Math.random() * .35;
-          damagePlayer(enemy);
-        }
-      }
-      if (enemies.length === 0) {
-        if (round >= totalRounds) {
-          if (!trialManager.completeCombatTrial("keep-guardians")) {
-            throw new Error("Unable to complete the current combat trial.");
+      if (activeMode === "combat") {
+        for (const enemy of enemies) {
+          enemy.flash = Math.max(0, enemy.flash - delta);
+          enemy.attackCooldown -= delta;
+          const dx = player.x - enemy.x;
+          const dy = player.y - enemy.y;
+          const distance = Math.hypot(dx, dy) || 1;
+          if (distance > player.radius + enemy.radius + 5) {
+            enemy.x += (dx / distance) * enemy.speed * delta;
+            enemy.y += (dy / distance) * enemy.speed * delta;
+            enemy.x = Math.max(ARENA_BOUNDS.left, Math.min(ARENA_BOUNDS.right, enemy.x));
+            enemy.y = Math.max(ARENA_BOUNDS.top, Math.min(ARENA_BOUNDS.bottom, enemy.y));
+          } else if (enemy.attackCooldown <= 0) {
+            enemy.attackCooldown = 1.1 + Math.random() * .35;
+            damagePlayer(enemy);
           }
-          score += player.health * 50;
-          objective.textContent = "The old throne is yours";
-          showOverlay("TRIAL COMPLETE", "The keep<br><em>is yours.</em>", `The guardians fall silent. You leave the keep with ${score} renown and a name worth remembering.`, "Play again");
-        } else if (transitionTimer <= 0) {
-          transitionTimer = 1.25;
-          objective.textContent = "The next wave gathers...";
         }
-        updateHud();
-      }
-      if (transitionTimer > 0) {
-        transitionTimer -= delta;
-        if (transitionTimer <= 0 && trialManager.gameState === "playing") {
-          spawnRound();
+
+        if (enemies.length === 0) {
+          if (round >= totalRounds) {
+            if (!trialManager.completeCombatTrial("keep-guardians")) {
+              throw new Error("Unable to complete the current combat trial.");
+            }
+            score += player.health * 50;
+            objective.textContent = "The old throne is yours";
+            showOverlay("TRIAL COMPLETE", "The keep<br><em>is yours.</em>", `The guardians fall silent. You leave the keep with ${score} renown and a name worth remembering.`, "Play again");
+          } else if (transitionTimer <= 0) {
+            transitionTimer = 1.25;
+            objective.textContent = "The next wave gathers...";
+          }
           updateHud();
+        }
+
+        if (transitionTimer > 0) {
+          transitionTimer -= delta;
+          if (transitionTimer <= 0 && trialManager.gameState === "playing") {
+            spawnRound();
+            updateHud();
+          }
         }
       }
     }
@@ -422,6 +503,70 @@
     ctx.fillRect(55, 116, WIDTH - 110, 374);
   }
 
+  function drawTrainingTarget() {
+    const { x, y } = PRACTICE_TARGET;
+    ctx.save();
+    ctx.fillStyle = "rgba(0, 0, 0, .3)";
+    ctx.beginPath();
+    ctx.ellipse(x, y + 30, 32, 10, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#755b3c";
+    ctx.fillRect(x - 5, y + 8, 10, 30);
+    ctx.fillStyle = "#b18b56";
+    ctx.fillRect(x - 3, y + 12, 2, 23);
+    ctx.fillStyle = "#3f4c43";
+    ctx.fillRect(x - 24, y + 34, 48, 6);
+
+    ctx.fillStyle = "#785b3c";
+    ctx.strokeStyle = "#d0ae70";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(x, y, PRACTICE_TARGET.radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#d8c99e";
+    ctx.beginPath();
+    ctx.arc(x, y, 19, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#778675";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(x, y, 11, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = "#e2bd70";
+    ctx.beginPath();
+    ctx.arc(x, y, 4, 0, Math.PI * 2);
+    ctx.fill();
+
+    const meterWidth = 116;
+    const meterHeight = 14;
+    const meterX = x - meterWidth / 2;
+    const meterY = y - 62;
+    ctx.fillStyle = "rgba(17, 22, 19, .9)";
+    ctx.fillRect(meterX, meterY, meterWidth, meterHeight);
+    ctx.fillStyle = "rgba(120, 148, 116, .42)";
+    ctx.fillRect(meterX + meterWidth * TIMING_WINDOW.start, meterY + 2, meterWidth * (TIMING_WINDOW.end - TIMING_WINDOW.start), meterHeight - 4);
+    ctx.strokeStyle = "rgba(223, 214, 184, .7)";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(meterX + .5, meterY + .5, meterWidth - 1, meterHeight - 1);
+    const marker = trialManager.gameState === "won"
+      ? (TIMING_WINDOW.start + TIMING_WINDOW.end) / 2
+      : (elapsed % 2) / 2;
+    const markerX = meterX + marker * meterWidth;
+    ctx.strokeStyle = "#fff0c2";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(markerX, meterY - 2);
+    ctx.lineTo(markerX, meterY + meterHeight + 2);
+    ctx.stroke();
+    ctx.fillStyle = "#e5dcc1";
+    ctx.font = "9px 'DM Sans', sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("TIMING", x, meterY - 5);
+    ctx.restore();
+  }
+
   function drawKnight(x, y, facingX, facingY, enemy) {
     ctx.save();
     ctx.translate(x, y);
@@ -588,11 +733,15 @@
   function draw() {
     ctx.clearRect(0, 0, WIDTH, HEIGHT);
     drawFloor();
-    for (const enemy of enemies) {
-      const dx = player.x - enemy.x;
-      const dy = player.y - enemy.y;
-      const length = Math.hypot(dx, dy) || 1;
-      drawKnight(enemy.x, enemy.y, dx / length, dy / length, enemy);
+    if (activeMode === "practice") {
+      drawTrainingTarget();
+    } else {
+      for (const enemy of enemies) {
+        const dx = player.x - enemy.x;
+        const dy = player.y - enemy.y;
+        const length = Math.hypot(dx, dy) || 1;
+        drawKnight(enemy.x, enemy.y, dx / length, dy / length, enemy);
+      }
     }
     drawPlayer();
 
@@ -621,6 +770,7 @@
     const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
     if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", " "].includes(event.key)) event.preventDefault();
     keys.add(key);
+    if (event.code === "KeyE" && !event.repeat) attemptPractice();
     if (event.code === "Space" || key === " ") attack();
     if (event.key === "Enter" && trialManager.gameState !== "playing") startGame();
   });
@@ -630,6 +780,7 @@
   });
   window.addEventListener("blur", () => keys.clear());
   startButton.addEventListener("click", startGame);
+  practiceButton.addEventListener("click", startPractice);
 
   updateHud();
   lastTime = performance.now();

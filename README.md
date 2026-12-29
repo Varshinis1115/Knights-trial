@@ -2,6 +2,8 @@
 
 Open `index.html` in a browser to play. `trial-manager.js` tracks the active trial, game state (`ready`, `playing`, `won`, or `lost`), and completed trial IDs in separate `combat` and `puzzle` categories.
 
+Choose **Practice at the target** on the start screen to try the safe timing puzzle: move near the target and press **E** while the marker is in the gold zone. Mistimed or distant attempts can be retried.
+
 Puzzle challenges can use the manager independently:
 
 ```js

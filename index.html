@@ -30,15 +30,17 @@
       </div>
 
       <div class="arena-wrap">
-        <canvas id="game" width="960" height="540" aria-label="Castle courtyard arena. Move with WASD or arrow keys and attack with Space.">
+        <canvas id="game" width="960" height="540" aria-label="Castle courtyard arena. Move with WASD or arrow keys, attack with Space, and use E for the practice target.">
           Your browser does not support the HTML canvas element.
         </canvas>
+        <div class="practice-feedback" id="practice-feedback" role="status" aria-live="polite" hidden></div>
         <div class="screen-overlay" id="overlay">
           <div class="overlay-content">
             <span class="eyebrow" id="overlay-eyebrow">A TRIAL BY STEEL</span>
             <h1 id="overlay-title">The keep<br><em>awaits.</em></h1>
-            <p id="overlay-copy">Three rounds stand between you and the old throne. Make every strike count.</p>
+            <p id="overlay-copy">Face the keep's guardians, or try a safe timing practice at the training target.</p>
             <button class="start-button" id="start-button" type="button"><span>Enter the arena</span><span aria-hidden="true">↗</span></button>
+            <button class="practice-button" id="practice-button" type="button"><span>Practice at the target</span><kbd>E</kbd></button>
             <span class="overlay-note">NO MERCY. NO WAY BACK.</span>
           </div>
         </div>

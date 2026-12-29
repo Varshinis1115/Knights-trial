@@ -23,6 +23,7 @@
   const overlayNote = document.getElementById("overlay-note");
   const chapterElement = document.getElementById("chapter");
   const objective = document.getElementById("objective");
+  const keepClueElement = document.getElementById("keep-clue");
   const levelElement = document.getElementById("hud-level");
   const trialsElement = document.getElementById("hud-trials");
   const guardiansElement = document.getElementById("hud-guardians");
@@ -45,14 +46,17 @@
   const KEEP_TARGET = { x: 145, y: 414, radius: 27 };
   const KEEP_WARDEN = { x: 815, y: 246 };
   const KEEP_RUNES = [
-    { id: "moon", label: "MOON", x: 365, y: 183 },
-    { id: "star", label: "STAR", x: 495, y: 183 },
-    { id: "crown", label: "CROWN", x: 625, y: 183 }
+    { id: "moon", label: "MOON", x: 270, y: 183 },
+    { id: "flame", label: "FLAME", x: 365, y: 183 },
+    { id: "star", label: "STAR", x: 460, y: 183 },
+    { id: "crown", label: "CROWN", x: 555, y: 183 },
+    { id: "shield", label: "SHIELD", x: 650, y: 183 }
   ];
+  const KEEP_RUNE_SEQUENCE = ["moon", "flame", "star", "crown", "shield"];
   const KEEP_TRIALS = [
     { id: "keep-target", label: "Target Practice", x: KEEP_TARGET.x, y: KEEP_TARGET.y, reach: PRACTICE_REACH },
     { id: "keep-warden", label: "Warden's Test", x: KEEP_WARDEN.x, y: KEEP_WARDEN.y, reach: WARDEN_REACH },
-    { id: "keep-runes", label: "Rune Sequence", x: 495, y: 183, reach: 185 }
+    { id: "keep-runes", label: "Rune Sequence", x: 460, y: 183, reach: 205 }
   ];
   const KEEP_BLOCKER_PATHS = [
     { axis: "x", from: 260, to: 700, fixed: 306, width: 76, height: 20, speed: 90, phase: 0 },
@@ -153,6 +157,7 @@
       ? String(enemies.length).padStart(2, "0")
       : "—";
     spaceActionElement.textContent = activeLevel === 2 && activeMode === "keep-trials" ? "HOP" : "STRIKE";
+    keepClueElement.hidden = activeLevel !== 2 || activeMode !== "keep-trials";
     scoreElement.textContent = String(score).padStart(4, "0");
     timerElement.textContent = formatRunTime(runElapsed);
     heartsElement.replaceChildren();
@@ -496,30 +501,30 @@
       return;
     }
 
-    const expectedId = RUNE_SEQUENCE[keepRuneProgress];
+    const expectedId = KEEP_RUNE_SEQUENCE[keepRuneProgress];
     if (selectedRune.id !== expectedId) {
       keepRuneProgress = 0;
-      setPracticeFeedback("Incorrect rune. Begin again with Moon, as the clue shows.", "retry");
+      setPracticeFeedback("The chain breaks at that symbol and resets. Review the clue's relationships, then try again.", "retry");
       return;
     }
 
     keepRuneProgress += 1;
-    if (keepRuneProgress === RUNE_SEQUENCE.length) {
+    if (keepRuneProgress === KEEP_RUNE_SEQUENCE.length) {
       completeKeepTrial("keep-runes");
       return;
     }
 
-    const nextRune = KEEP_RUNES.find((rune) => rune.id === RUNE_SEQUENCE[keepRuneProgress]);
-    setPracticeFeedback(`Correct: ${selectedRune.label}. Next, choose ${nextRune.label}.`, "success");
+    setPracticeFeedback(`The seal accepts that mark. ${keepRuneProgress} of ${KEEP_RUNE_SEQUENCE.length} aligned; keep reasoning from the clue.`, "success");
   }
 
   function attemptKeepTrial() {
     if (activeMode !== "keep-trials" || trialManager.gameState !== "playing") return;
 
-    const nearestTrial = KEEP_TRIALS
+    const nearbyTrials = KEEP_TRIALS
       .map((trial) => ({ trial, distance: Math.hypot(player.x - trial.x, player.y - trial.y) }))
-      .sort((first, second) => first.distance - second.distance)[0];
-    if (nearestTrial.distance > nearestTrial.trial.reach) {
+      .sort((first, second) => first.distance - second.distance);
+    const nearestTrial = nearbyTrials.find((entry) => entry.distance <= entry.trial.reach);
+    if (!nearestTrial) {
       setPracticeFeedback("Travel to one of the marked chambers to attempt its trial.", "retry");
       return;
     }
@@ -601,6 +606,7 @@
     trialManager.abandonCurrentTrial();
     keepCompletedTrials.clear();
     keepRuneProgress = 0;
+    keepClueElement.open = false;
     currentScreen = "level2-trials";
     activeLevel = 2;
     chapterElement.textContent = "LEVEL 2 · KEEP TRIAL CHAMBERS";
@@ -944,7 +950,7 @@
     ctx.setLineDash([5, 10]);
     ctx.beginPath();
     ctx.moveTo(KEEP_TARGET.x, KEEP_TARGET.y);
-    ctx.lineTo(KEEP_RUNES[1].x, KEEP_RUNES[1].y);
+    ctx.lineTo(KEEP_TRIALS[2].x, KEEP_TRIALS[2].y);
     ctx.lineTo(KEEP_WARDEN.x, KEEP_WARDEN.y);
     ctx.stroke();
     ctx.restore();
@@ -1322,7 +1328,7 @@
     ctx.restore();
   }
 
-  function drawRunePuzzle(runes = RUNES, progress = runeProgress) {
+  function drawRunePuzzle(runes = RUNES, progress = runeProgress, sequence = RUNE_SEQUENCE) {
     ctx.save();
     ctx.strokeStyle = "rgba(191, 172, 127, .5)";
     ctx.lineWidth = 2;
@@ -1334,7 +1340,7 @@
     ctx.setLineDash([]);
 
     for (const rune of runes) {
-      const activated = RUNE_SEQUENCE.slice(0, progress).includes(rune.id);
+      const activated = sequence.slice(0, progress).includes(rune.id);
       ctx.fillStyle = "rgba(0, 0, 0, .28)";
       ctx.fillRect(rune.x - 48, rune.y - 39, 96, 102);
       ctx.fillStyle = activated ? "#3e574b" : "#313a37";
@@ -1367,7 +1373,7 @@
         }
         ctx.closePath();
         ctx.fill();
-      } else {
+      } else if (rune.id === "crown") {
         ctx.beginPath();
         ctx.moveTo(-20, 13);
         ctx.lineTo(-16, -10);
@@ -1379,6 +1385,24 @@
         ctx.closePath();
         ctx.fill();
         ctx.fillRect(-20, 14, 41, 4);
+      } else if (rune.id === "flame") {
+        ctx.beginPath();
+        ctx.moveTo(0, 20);
+        ctx.bezierCurveTo(-21, 9, -17, -7, -5, -19);
+        ctx.bezierCurveTo(-5, -7, 2, -5, 3, -17);
+        ctx.bezierCurveTo(22, -2, 20, 13, 0, 20);
+        ctx.closePath();
+        ctx.fill();
+      } else if (rune.id === "shield") {
+        ctx.beginPath();
+        ctx.moveTo(-18, -17);
+        ctx.lineTo(18, -17);
+        ctx.lineTo(15, 6);
+        ctx.quadraticCurveTo(10, 17, 0, 22);
+        ctx.quadraticCurveTo(-10, 17, -15, 6);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
       }
       ctx.restore();
 
@@ -1569,7 +1593,7 @@
       drawKeepTrialStations();
       drawTrainingTarget(KEEP_TARGET);
       drawWardenOpponent(KEEP_WARDEN);
-      drawRunePuzzle(KEEP_RUNES, keepCompletedTrials.has("keep-runes") ? RUNE_SEQUENCE.length : keepRuneProgress);
+      drawRunePuzzle(KEEP_RUNES, keepCompletedTrials.has("keep-runes") ? KEEP_RUNE_SEQUENCE.length : keepRuneProgress, KEEP_RUNE_SEQUENCE);
       if (activeMode === "combat") {
         for (const enemy of enemies) {
           const dx = player.x - enemy.x;

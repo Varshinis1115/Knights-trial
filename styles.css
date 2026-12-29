@@ -111,6 +111,19 @@ body::before {
 .game-topline { min-height: 80px; flex-direction: column; align-items: stretch; justify-content: center; gap: 8px; padding: 9px 25px; background: #191e19; }
 .objective { display: flex; align-items: center; gap: 11px; color: #d4cfbe; font-family: "Cinzel", Georgia, serif; font-size: 12px; }
 .objective-icon { color: var(--gold); font-size: 18px; }
+.keep-clue {
+  width: 100%;
+  padding: 5px 9px;
+  border: 1px solid rgba(199, 168, 106, .45);
+  color: #d4cfbe;
+  background: rgba(16, 20, 17, .76);
+  font-size: 9px;
+  letter-spacing: .06em;
+}
+.keep-clue summary { color: #e0c78e; cursor: pointer; }
+.keep-clue summary:focus-visible { outline: 2px solid #fff0be; outline-offset: 2px; }
+.keep-clue-copy { padding-top: 5px; font-size: 11px; letter-spacing: 0; line-height: 1.45; }
+.keep-clue-copy p { margin: 0; color: #e5dcc1; }
 .stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; align-items: center; }
 .game-hud { width: 100%; padding-top: 6px; border-top: 1px solid var(--line); }
 .stat { min-width: 0; display: grid; gap: 4px; text-align: left; }

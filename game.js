@@ -41,6 +41,18 @@
   const PRACTICE_REACH = 88;
   const WARDEN_POSITION = { x: 450, y: 300 };
   const WARDEN_REACH = 112;
+  const KEEP_TARGET = { x: 145, y: 414, radius: 27 };
+  const KEEP_WARDEN = { x: 815, y: 246 };
+  const KEEP_RUNES = [
+    { id: "moon", label: "MOON", x: 365, y: 183 },
+    { id: "star", label: "STAR", x: 495, y: 183 },
+    { id: "crown", label: "CROWN", x: 625, y: 183 }
+  ];
+  const KEEP_TRIALS = [
+    { id: "keep-target", label: "Target Practice", x: KEEP_TARGET.x, y: KEEP_TARGET.y, reach: PRACTICE_REACH },
+    { id: "keep-warden", label: "Warden's Test", x: KEEP_WARDEN.x, y: KEEP_WARDEN.y, reach: WARDEN_REACH },
+    { id: "keep-runes", label: "Rune Sequence", x: 495, y: 183, reach: 185 }
+  ];
   const RUNES = [
     { id: "crown", label: "CROWN", x: 610, y: 310 },
     { id: "moon", label: "MOON", x: 710, y: 310 },
@@ -60,6 +72,8 @@
   let particles = [];
   let activeMode = "combat";
   let runeProgress = 0;
+  let keepRuneProgress = 0;
+  const keepCompletedTrials = new Set();
   let gateUnlocked = false;
   let currentScreen = "title";
   let activeLevel = 1;
@@ -80,6 +94,10 @@
     };
   }
 
+  function getKeepTrialProgress() {
+    return keepCompletedTrials.size;
+  }
+
   function updateTrialProgress() {
     const completed = trialManager.completedTrials.puzzle;
     let completedCount = 0;
@@ -97,7 +115,8 @@
     gateStatusElement.dataset.unlocked = String(gateUnlocked);
     gateStatusElement.setAttribute("aria-label", `Castle gate ${gateUnlocked ? "open" : "sealed"}; ${completedCount} of ${REQUIRED_TRIALS.length} required trials complete`);
     trialProgressElement.setAttribute("aria-label", `${completedCount} of ${REQUIRED_TRIALS.length} required trials complete`);
-    trialsElement.textContent = `${completedCount} / ${REQUIRED_TRIALS.length}`;
+    const hudCount = activeLevel === 2 ? getKeepTrialProgress() : completedCount;
+    trialsElement.textContent = `${hudCount} / ${REQUIRED_TRIALS.length}`;
     level2Button.disabled = !gateUnlocked;
     level2Access.textContent = gateUnlocked ? "UNLOCKED" : "LOCKED";
     level2Button.setAttribute("aria-label", `Level 2 ${gateUnlocked ? "unlocked" : "locked"}`);
@@ -114,11 +133,14 @@
     const progress = getTrialProgress();
     const modeLabel = activeMode === "warden" ? "WARDEN" : activeMode === "sequence" ? "RUNES" : "PRACTICE";
     levelElement.textContent = trialManager.gameState === "ready"
-      ? "1"
-      : activeMode === "combat"
-        ? `${Math.min(round, totalRounds)} / ${totalRounds}`
-        : modeLabel;
-    trialsElement.textContent = `${progress.completedCount} / ${progress.total}`;
+      ? String(activeLevel)
+      : activeLevel === 2 && activeMode === "keep-trials"
+        ? `2 · ${getKeepTrialProgress()}/3`
+        : activeMode === "combat"
+          ? `${Math.min(round, totalRounds)} / ${totalRounds}`
+          : modeLabel;
+    const displayedTrials = activeLevel === 2 ? getKeepTrialProgress() : progress.completedCount;
+    trialsElement.textContent = `${displayedTrials} / ${progress.total}`;
     guardiansElement.textContent = activeMode === "combat" && trialManager.gameState !== "ready"
       ? String(enemies.length).padStart(2, "0")
       : "—";
@@ -183,7 +205,7 @@
     showOverlay(
       "THE JOURNEY BEGINS",
       "Choose your<br><em>level.</em>",
-      "Level 2 unlocks when all three Level 1 trials are complete.",
+      "Unlock the keep's distant trial chambers and guardian waves by completing Level 1.",
       ""
     );
     overlayNote.textContent = gateUnlocked ? "LEVEL 2 UNLOCKED" : "COMPLETE LEVEL 1 TO UNLOCK LEVEL 2";
@@ -213,7 +235,7 @@
     showOverlay(
       "LEVEL 1 COMPLETE",
       "The gate<br><em>is open.</em>",
-      "All three courtyard trials are complete. Continue to face the keep's guardians, or press R to replay Level 1.",
+      "All three courtyard trials are complete. Continue to the keep's trial chamber, or press R to replay Level 1.",
       "Continue"
     );
     overlay.classList.add("level-victory");
@@ -403,6 +425,109 @@
     setPracticeFeedback(`Correct: ${selectedRune.label}. Next, choose ${nextRune.label}.`, "success");
   }
 
+  function prepareKeepTrial(trialId) {
+    const currentTrial = trialManager.currentTrial;
+    if (currentTrial && currentTrial.id === trialId) return;
+    if (currentTrial) trialManager.abandonCurrentTrial();
+    trialManager.startTrial("puzzle", trialId);
+  }
+
+  function beginKeepCombat() {
+    currentScreen = "level2";
+    activeMode = "combat";
+    trialManager.startTrial("combat", "keep-guardians");
+    player.x = WIDTH / 2;
+    player.y = HEIGHT / 2 + 70;
+    objective.textContent = "The keep's guardians emerge. Defeat all three waves.";
+    practiceFeedback.hidden = true;
+    round = 0;
+    transitionTimer = 0;
+    spawnRound();
+    updateHud();
+  }
+
+  function completeKeepTrial(trialId) {
+    prepareKeepTrial(trialId);
+    if (!trialManager.completePuzzleTrial(trialId)) {
+      throw new Error(`Unable to complete Level 2 trial: ${trialId}.`);
+    }
+    keepCompletedTrials.add(trialId);
+    score += 100;
+    keepRuneProgress = 0;
+
+    if (keepCompletedTrials.size === KEEP_TRIALS.length) {
+      objective.textContent = "All keep trials complete. Prepare for the guardians.";
+      setPracticeFeedback("All three trials complete! The keep guardians are gathering.", "success");
+      beginKeepCombat();
+      return;
+    }
+
+    const nextTrial = KEEP_TRIALS.find((trial) => !keepCompletedTrials.has(trial.id));
+    prepareKeepTrial(nextTrial.id);
+    const completedTrial = KEEP_TRIALS.find((trial) => trial.id === trialId);
+    objective.textContent = `${completedTrial.label} complete. Travel to another chamber.`;
+    setPracticeFeedback(`${completedTrial.label} complete! +100 renown. Next: ${nextTrial.label}.`, "success");
+    updateHud();
+  }
+
+  function attemptKeepRuneSequence() {
+    let selectedRune = null;
+    let selectedDistance = Infinity;
+    for (const rune of KEEP_RUNES) {
+      const distance = Math.hypot(player.x - rune.x, player.y - rune.y);
+      if (distance <= RUNE_REACH && distance < selectedDistance) {
+        selectedRune = rune;
+        selectedDistance = distance;
+      }
+    }
+    if (!selectedRune) {
+      setPracticeFeedback("Move close to a rune stone in the upper hall, then press E.", "retry");
+      return;
+    }
+
+    const expectedId = RUNE_SEQUENCE[keepRuneProgress];
+    if (selectedRune.id !== expectedId) {
+      keepRuneProgress = 0;
+      setPracticeFeedback("Incorrect rune. Begin again with Moon, as the clue shows.", "retry");
+      return;
+    }
+
+    keepRuneProgress += 1;
+    if (keepRuneProgress === RUNE_SEQUENCE.length) {
+      completeKeepTrial("keep-runes");
+      return;
+    }
+
+    const nextRune = KEEP_RUNES.find((rune) => rune.id === RUNE_SEQUENCE[keepRuneProgress]);
+    setPracticeFeedback(`Correct: ${selectedRune.label}. Next, choose ${nextRune.label}.`, "success");
+  }
+
+  function attemptKeepTrial() {
+    if (activeMode !== "keep-trials" || trialManager.gameState !== "playing") return;
+
+    const nearestTrial = KEEP_TRIALS
+      .map((trial) => ({ trial, distance: Math.hypot(player.x - trial.x, player.y - trial.y) }))
+      .sort((first, second) => first.distance - second.distance)[0];
+    if (nearestTrial.distance > nearestTrial.trial.reach) {
+      setPracticeFeedback("Travel to one of the marked chambers to attempt its trial.", "retry");
+      return;
+    }
+
+    if (keepCompletedTrials.has(nearestTrial.trial.id)) {
+      setPracticeFeedback(`${nearestTrial.trial.label} is complete. Find another chamber.`, "success");
+      return;
+    }
+
+    prepareKeepTrial(nearestTrial.trial.id);
+    if (nearestTrial.trial.id === "keep-target") {
+      completeKeepTrial("keep-target");
+    } else if (nearestTrial.trial.id === "keep-warden") {
+      completeKeepTrial("keep-warden");
+    } else {
+      attemptKeepRuneSequence();
+    }
+  }
+
   function spawnRound() {
     round += 1;
     const count = round + 2;
@@ -429,13 +554,16 @@
       showLevelSelect();
       return;
     }
-    currentScreen = "level2";
+    trialManager.abandonCurrentTrial();
+    keepCompletedTrials.clear();
+    keepRuneProgress = 0;
+    currentScreen = "level2-trials";
     activeLevel = 2;
-    chapterElement.textContent = "LEVEL 2 · THE KEEP";
-    trialManager.startTrial("combat", "keep-guardians");
-    activeMode = "combat";
+    chapterElement.textContent = "LEVEL 2 · KEEP TRIAL CHAMBERS";
+    trialManager.startTrial("puzzle", KEEP_TRIALS[0].id);
+    activeMode = "keep-trials";
     player.x = WIDTH / 2;
-    player.y = HEIGHT / 2;
+    player.y = HEIGHT - 100;
     player.health = 5;
     player.facingX = 1;
     player.facingY = 0;
@@ -446,10 +574,11 @@
     runElapsed = 0;
     attackCooldown = 0;
     transitionTimer = 0;
+    enemies = [];
     particles = [];
     practiceFeedback.hidden = true;
     keys.clear();
-    spawnRound();
+    objective.textContent = "Explore the keep. Reach the target, Warden, and rune altar in any order.";
     updateHud();
     hideOverlay();
     lastTime = performance.now();
@@ -489,7 +618,6 @@
   function restartLevelTwo() {
     trialManager.abandonCurrentTrial();
     activeLevel = 2;
-    activeMode = "combat";
     startGame();
   }
 
@@ -676,7 +804,116 @@
     }
   }
 
+  function drawKeepFloor() {
+    ctx.fillStyle = "#17191e";
+    ctx.fillRect(0, 0, WIDTH, HEIGHT);
+    ctx.fillStyle = "#36383c";
+    ctx.fillRect(0, 20, WIDTH, 121);
+    ctx.fillStyle = "#555650";
+    ctx.fillRect(0, 20, WIDTH, 9);
+    for (let row = 0; row < 4; row += 1) {
+      const y = 34 + row * 26;
+      ctx.fillStyle = row % 2 === 0 ? "#414348" : "#48494a";
+      ctx.fillRect(0, y, WIDTH, 24);
+      ctx.strokeStyle = "rgba(220, 211, 185, .14)";
+      ctx.beginPath();
+      ctx.moveTo(0, y + 23.5);
+      ctx.lineTo(WIDTH, y + 23.5);
+      ctx.stroke();
+      for (let x = (row % 2) * 44; x < WIDTH; x += 88) {
+        ctx.strokeStyle = "rgba(17, 20, 23, .34)";
+        ctx.beginPath();
+        ctx.moveTo(x, y + 3);
+        ctx.lineTo(x, y + 21);
+        ctx.stroke();
+      }
+    }
+
+    ctx.fillStyle = "#55544b";
+    ctx.fillRect(55, 116, WIDTH - 110, 370);
+    const floor = ctx.createLinearGradient(0, 116, 0, 486);
+    floor.addColorStop(0, "#625e52");
+    floor.addColorStop(1, "#373b3d");
+    ctx.fillStyle = floor;
+    ctx.fillRect(64, 125, WIDTH - 128, 352);
+    for (let row = 0, y = 128; y < 476; row += 1, y += 43) {
+      const offset = row % 2 === 0 ? 0 : 32;
+      for (let x = 68 - offset; x < WIDTH - 58; x += 64) {
+        ctx.fillStyle = row % 2 === 0 ? "rgba(221, 209, 176, .045)" : "rgba(19, 23, 27, .12)";
+        ctx.fillRect(x + 2, y + 2, 60, 39);
+        ctx.strokeStyle = "rgba(228, 216, 188, .13)";
+        ctx.strokeRect(x + 2.5, y + 2.5, 59, 38);
+      }
+    }
+
+    for (const x of [176, 480, 784]) {
+      ctx.fillStyle = "#24272b";
+      ctx.beginPath();
+      ctx.moveTo(x - 54, 134);
+      ctx.lineTo(x - 54, 83);
+      ctx.quadraticCurveTo(x - 54, 40, x, 40);
+      ctx.quadraticCurveTo(x + 54, 40, x + 54, 83);
+      ctx.lineTo(x + 54, 134);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = "#777365";
+      ctx.lineWidth = 5;
+      ctx.stroke();
+      ctx.fillStyle = "rgba(190, 160, 99, .17)";
+      ctx.fillRect(x - 31, 77, 62, 55);
+      ctx.fillStyle = "rgba(232, 197, 130, .22)";
+      ctx.fillRect(x - 2, 85, 4, 47);
+    }
+
+    ctx.fillStyle = "#34373a";
+    ctx.fillRect(0, 119, 66, HEIGHT - 119);
+    ctx.fillRect(WIDTH - 66, 119, 66, HEIGHT - 119);
+    for (const x of [24, WIDTH - 24]) {
+      ctx.fillStyle = "#67665c";
+      ctx.fillRect(x - 18, 137, 36, 18);
+      ctx.fillRect(x - 14, 155, 28, 300);
+      ctx.fillRect(x - 21, 455, 42, 18);
+      ctx.fillStyle = "rgba(222, 211, 182, .15)";
+      ctx.fillRect(x - 10, 165, 5, 280);
+    }
+
+    ctx.fillStyle = "#45484a";
+    ctx.fillRect(0, 486, WIDTH, 54);
+    ctx.fillStyle = "#727066";
+    ctx.fillRect(0, 486, WIDTH, 8);
+    for (let x = 0; x < WIDTH; x += 58) {
+      ctx.fillStyle = "#55585a";
+      ctx.fillRect(x + 2, 497, 54, 39);
+      ctx.strokeStyle = "rgba(222, 213, 187, .14)";
+      ctx.strokeRect(x + 2.5, 497.5, 53, 38);
+    }
+
+    ctx.save();
+    ctx.strokeStyle = "rgba(207, 179, 119, .27)";
+    ctx.lineWidth = 2;
+    ctx.setLineDash([5, 10]);
+    ctx.beginPath();
+    ctx.moveTo(KEEP_TARGET.x, KEEP_TARGET.y);
+    ctx.lineTo(KEEP_RUNES[1].x, KEEP_RUNES[1].y);
+    ctx.lineTo(KEEP_WARDEN.x, KEEP_WARDEN.y);
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.strokeStyle = "rgba(218, 198, 153, .3)";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(73, 134, WIDTH - 146, 348);
+    const glow = ctx.createRadialGradient(WIDTH / 2, 304, 25, WIDTH / 2, 304, 370);
+    glow.addColorStop(0, "rgba(197, 173, 123, .07)");
+    glow.addColorStop(1, "rgba(197, 173, 123, 0)");
+    ctx.fillStyle = glow;
+    ctx.fillRect(55, 116, WIDTH - 110, 370);
+  }
+
   function drawFloor() {
+    if (activeLevel === 2) {
+      drawKeepFloor();
+      return;
+    }
     ctx.fillStyle = "#171c20";
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
     const floor = ctx.createLinearGradient(0, 120, 0, HEIGHT);
@@ -872,8 +1109,32 @@
     ctx.fillRect(55, 116, WIDTH - 110, 374);
   }
 
-  function drawTrainingTarget() {
-    const { x, y } = PRACTICE_TARGET;
+  function drawKeepTrialStations() {
+    const stations = [
+      { trial: KEEP_TRIALS[0], number: "01", label: "WEST ARMORY", labelY: KEEP_TARGET.y - 60 },
+      { trial: KEEP_TRIALS[1], number: "02", label: "WARDEN HALL", labelY: KEEP_WARDEN.y - 72 },
+      { trial: KEEP_TRIALS[2], number: "03", label: "RUNE GALLERY", labelY: KEEP_RUNES[1].y - 51 }
+    ];
+    ctx.save();
+    ctx.textAlign = "center";
+    for (const station of stations) {
+      const complete = keepCompletedTrials.has(station.trial.id);
+      ctx.strokeStyle = complete ? "rgba(166, 210, 168, .78)" : "rgba(209, 176, 111, .48)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 6]);
+      ctx.beginPath();
+      ctx.arc(station.trial.x, station.trial.y, 43, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = complete ? "#c7e4cf" : "#e0c78e";
+      ctx.font = "bold 9px 'DM Sans', sans-serif";
+      ctx.fillText(`${station.number} · ${station.label}${complete ? " ✓" : ""}`, station.trial.x, station.labelY);
+    }
+    ctx.restore();
+  }
+
+  function drawTrainingTarget(target = PRACTICE_TARGET) {
+    const { x, y } = target;
     ctx.save();
     ctx.fillStyle = "rgba(0, 0, 0, .3)";
     ctx.beginPath();
@@ -891,7 +1152,7 @@
     ctx.strokeStyle = "#d0ae70";
     ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.arc(x, y, PRACTICE_TARGET.radius, 0, Math.PI * 2);
+    ctx.arc(x, y, target.radius, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
     ctx.fillStyle = "#d8c99e";
@@ -915,8 +1176,8 @@
     ctx.restore();
   }
 
-  function drawWardenOpponent() {
-    const { x, y } = WARDEN_POSITION;
+  function drawWardenOpponent(position = WARDEN_POSITION) {
+    const { x, y } = position;
     ctx.save();
 
     ctx.fillStyle = "rgba(0, 0, 0, .3)";
@@ -966,19 +1227,19 @@
     ctx.restore();
   }
 
-  function drawRunePuzzle() {
+  function drawRunePuzzle(runes = RUNES, progress = runeProgress) {
     ctx.save();
     ctx.strokeStyle = "rgba(191, 172, 127, .5)";
     ctx.lineWidth = 2;
     ctx.setLineDash([4, 8]);
     ctx.beginPath();
-    ctx.moveTo(RUNES[0].x, RUNES[0].y + 46);
-    ctx.lineTo(RUNES[RUNES.length - 1].x, RUNES[RUNES.length - 1].y + 46);
+    ctx.moveTo(runes[0].x, runes[0].y + 46);
+    ctx.lineTo(runes[runes.length - 1].x, runes[runes.length - 1].y + 46);
     ctx.stroke();
     ctx.setLineDash([]);
 
-    for (const rune of RUNES) {
-      const activated = RUNE_SEQUENCE.slice(0, runeProgress).includes(rune.id);
+    for (const rune of runes) {
+      const activated = RUNE_SEQUENCE.slice(0, progress).includes(rune.id);
       ctx.fillStyle = "rgba(0, 0, 0, .28)";
       ctx.fillRect(rune.x - 48, rune.y - 39, 96, 102);
       ctx.fillStyle = activated ? "#3e574b" : "#313a37";
@@ -1205,7 +1466,20 @@
   function draw() {
     ctx.clearRect(0, 0, WIDTH, HEIGHT);
     drawFloor();
-    if (trialManager.gameState === "ready" || activeMode !== "combat") {
+    if (activeLevel === 2) {
+      drawKeepTrialStations();
+      drawTrainingTarget(KEEP_TARGET);
+      drawWardenOpponent(KEEP_WARDEN);
+      drawRunePuzzle(KEEP_RUNES, keepCompletedTrials.has("keep-runes") ? RUNE_SEQUENCE.length : keepRuneProgress);
+      if (activeMode === "combat") {
+        for (const enemy of enemies) {
+          const dx = player.x - enemy.x;
+          const dy = player.y - enemy.y;
+          const length = Math.hypot(dx, dy) || 1;
+          drawKnight(enemy.x, enemy.y, dx / length, dy / length, enemy);
+        }
+      }
+    } else if (trialManager.gameState === "ready" || activeMode !== "combat") {
       drawTrainingTarget();
       drawWardenOpponent();
       drawRunePuzzle();
@@ -1250,7 +1524,8 @@
     }
     keys.add(key);
     if (event.code === "KeyE" && !event.repeat) {
-      if (activeMode === "warden") attemptWardenTrial();
+      if (activeMode === "keep-trials") attemptKeepTrial();
+      else if (activeMode === "warden") attemptWardenTrial();
       else if (activeMode === "sequence") attemptRuneSequence();
       else attemptPractice();
     }

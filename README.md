@@ -4,7 +4,7 @@ Open `index.html` in a browser to play. `trial-manager.js` tracks the active tri
 
 The title screen's **Play** button opens level select. Level 1 is a calm, single-screen training courtyard. The target, friendly Warden, and rune switches are visible together and placed for easy access. There are no countdowns or moving blockers; the HUD timer is informational only.
 
-Level 2, the keep's guardian arena, stays locked until Practice, Warden, and Rune Sequence are complete. The gate opens after all three succeed. The Level 1 victory screen offers **Continue**, **Restart Level 1**, and **Return to Title**. Continue enters Level 2; returning to the title preserves the unlock for this page session. Press **R** during a level or victory screen to restart that level.
+Level 2, the keep's single-screen trial chamber, stays locked until Practice, Warden, and Rune Sequence are complete. Its target, Warden, and rune gallery are spread across the room and can be completed in any order; follow the floor markers and use the same movement and **E** interaction controls. Complete all three to face the keep's guardians. The Level 1 victory screen offers **Continue**, **Restart Level 1**, and **Return to Title**. Continue enters Level 2; returning to the title preserves the unlock for this page session. Press **R** during a level or victory screen to restart that level.
 
 The header and in-game HUD show challenge progress. The HUD also shows the current level or challenge, renown, and elapsed time.
 

@@ -40,7 +40,7 @@
       </div>
 
       <div class="arena-wrap">
-        <canvas id="game" width="960" height="540" aria-label="Castle courtyard arena. Move with WASD or arrow keys. Use E to interact with the target, Warden, or rune switches.">
+        <canvas id="game" width="960" height="540" aria-label="Castle trial arena. Move with WASD or arrow keys. Use E to interact with the target, Warden, or rune switches.">
           Your browser does not support the HTML canvas element.
         </canvas>
         <div class="practice-feedback" id="practice-feedback" role="status" aria-live="polite" hidden></div>
@@ -51,7 +51,7 @@
             <p id="overlay-copy">Enter the courtyard and begin your trials.</p>
             <button class="start-button" id="start-button" type="button"><span>Play</span><span aria-hidden="true">↗</span></button>
             <button class="practice-button level-option" id="level1-button" type="button" hidden><span>Level 1 · Training Courtyard</span><span>PLAY</span></button>
-            <button class="practice-button level-option" id="level2-button" type="button" disabled hidden><span>Level 2 · The Keep</span><span class="level-access">LOCKED</span></button>
+            <button class="practice-button level-option" id="level2-button" type="button" disabled hidden><span>Level 2 · Keep Trial Chambers</span><span class="level-access">LOCKED</span></button>
             <button class="practice-button challenge-option" id="practice-button" type="button" hidden><span>Practice at the target</span><kbd>E</kbd></button>
             <button class="practice-button challenge-option opponent-button" id="opponent-button" type="button" hidden><span>Challenge the Warden</span><kbd>E</kbd></button>
             <button class="practice-button challenge-option opponent-button puzzle-button" id="sequence-button" type="button" hidden><span>Solve the rune sequence</span><kbd>E</kbd></button>
@@ -71,6 +71,7 @@
           <span class="footer-label">CONTROLS</span>
           <span class="key-hint"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>MOVE</span></span>
           <span class="key-hint horizontal-hint"><kbd>←</kbd><kbd>→</kbd><span>LEFT / RIGHT</span></span>
+          <span class="key-hint"><kbd>E</kbd><span>INTERACT</span></span>
           <span class="key-hint"><kbd>SPACE</kbd><span>STRIKE</span></span>
         </div>
       </footer>

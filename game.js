@@ -31,6 +31,7 @@
   const heartsElement = document.getElementById("hearts");
   const scoreElement = document.getElementById("hud-score");
   const spaceActionElement = document.getElementById("space-action");
+  const keepTrialProgressElement = document.getElementById("keep-trial-progress");
   const trialManager = window.KnightsTrialManager;
 
   const WIDTH = canvas.width;
@@ -57,6 +58,10 @@
     { id: "keep-target", label: "Target Practice", x: KEEP_TARGET.x, y: KEEP_TARGET.y, reach: PRACTICE_REACH },
     { id: "keep-warden", label: "Warden's Test", x: KEEP_WARDEN.x, y: KEEP_WARDEN.y, reach: WARDEN_REACH },
     { id: "keep-runes", label: "Rune Sequence", x: 460, y: 183, reach: 205 }
+  ];
+  const KEEP_GATE_REQUIREMENTS = [
+    { id: "keep-warden", label: "Opponent challenge" },
+    { id: "keep-runes", label: "Advanced puzzle" }
   ];
   const KEEP_BLOCKER_PATHS = [
     { axis: "x", from: 260, to: 700, fixed: 306, width: 76, height: 20, speed: 90, phase: 0 },
@@ -106,8 +111,12 @@
     };
   }
 
-  function getKeepTrialProgress() {
-    return keepCompletedTrials.size;
+  function getKeepGateProgress() {
+    return KEEP_GATE_REQUIREMENTS.filter((trial) => keepCompletedTrials.has(trial.id)).length;
+  }
+
+  function isKeepGateUnlocked() {
+    return getKeepGateProgress() === KEEP_GATE_REQUIREMENTS.length;
   }
 
   function updateTrialProgress() {
@@ -122,13 +131,43 @@
     }
 
     gateUnlocked = completedCount === REQUIRED_TRIALS.length;
-    const progressText = `${completedCount}/${REQUIRED_TRIALS.length}`;
-    gateStatusLabel.textContent = `GATE ${gateUnlocked ? "OPEN" : "SEALED"} · ${progressText}`;
-    gateStatusElement.dataset.unlocked = String(gateUnlocked);
-    gateStatusElement.setAttribute("aria-label", `Castle gate ${gateUnlocked ? "open" : "sealed"}; ${completedCount} of ${REQUIRED_TRIALS.length} required trials complete`);
     trialProgressElement.setAttribute("aria-label", `${completedCount} of ${REQUIRED_TRIALS.length} required trials complete`);
-    const hudCount = activeLevel === 2 ? getKeepTrialProgress() : completedCount;
-    trialsElement.textContent = `${hudCount} / ${REQUIRED_TRIALS.length}`;
+    const levelTwoActive = activeLevel === 2;
+    trialProgressElement.hidden = levelTwoActive;
+    keepTrialProgressElement.hidden = !levelTwoActive;
+    if (levelTwoActive) {
+      for (const trial of KEEP_TRIALS) {
+        const isComplete = keepCompletedTrials.has(trial.id);
+        const isRequired = KEEP_GATE_REQUIREMENTS.some((requiredTrial) => requiredTrial.id === trial.id);
+        const indicator = keepTrialProgressElement.querySelector(`[data-keep-trial="${trial.id}"]`);
+        indicator.dataset.complete = String(isComplete);
+        indicator.setAttribute(
+          "aria-label",
+          `${trial.label} ${isComplete ? "complete" : isRequired ? "incomplete; required for final gate" : "incomplete; optional"}`
+        );
+      }
+      const incompleteObjectives = KEEP_GATE_REQUIREMENTS
+        .filter((trial) => !keepCompletedTrials.has(trial.id))
+        .map((trial) => trial.label);
+      keepTrialProgressElement.setAttribute(
+        "aria-label",
+        incompleteObjectives.length
+          ? `Incomplete final gate objectives: ${incompleteObjectives.join(", ")}`
+          : "All final gate objectives complete"
+      );
+    }
+
+    const displayGateUnlocked = levelTwoActive ? isKeepGateUnlocked() : gateUnlocked;
+    const displayGateCount = levelTwoActive ? getKeepGateProgress() : completedCount;
+    const displayGateTotal = levelTwoActive ? KEEP_GATE_REQUIREMENTS.length : REQUIRED_TRIALS.length;
+    const displayGateName = levelTwoActive ? "FINAL GATE" : "GATE";
+    gateStatusLabel.textContent = `${displayGateName} ${displayGateUnlocked ? "OPEN" : "SEALED"} · ${displayGateCount}/${displayGateTotal}`;
+    gateStatusElement.dataset.unlocked = String(displayGateUnlocked);
+    gateStatusElement.setAttribute(
+      "aria-label",
+      `${levelTwoActive ? "Final keep gate" : "Castle gate"} ${displayGateUnlocked ? "open" : "sealed"}; ${displayGateCount} of ${displayGateTotal} required objectives complete`
+    );
+    trialsElement.textContent = `${displayGateCount} / ${displayGateTotal}`;
     level2Button.disabled = !gateUnlocked;
     level2Access.textContent = gateUnlocked ? "UNLOCKED" : "LOCKED";
     level2Button.setAttribute("aria-label", `Level 2 ${gateUnlocked ? "unlocked" : "locked"}`);
@@ -143,16 +182,19 @@
 
   function updateHud() {
     const progress = getTrialProgress();
+    const currentTrialCount = activeLevel === 2 ? getKeepGateProgress() : progress.completedCount;
+    const currentTrialTotal = activeLevel === 2 ? KEEP_GATE_REQUIREMENTS.length : progress.total;
     const modeLabel = activeMode === "warden" ? "WARDEN" : activeMode === "sequence" ? "RUNES" : "PRACTICE";
     levelElement.textContent = trialManager.gameState === "ready"
       ? String(activeLevel)
       : activeLevel === 2 && activeMode === "keep-trials"
-        ? `2 · ${getKeepTrialProgress()}/3`
+        ? `2 · ${currentTrialCount}/${currentTrialTotal}`
         : activeMode === "combat"
-          ? `${Math.min(round, totalRounds)} / ${totalRounds}`
+          ? activeLevel === 2
+            ? `${activeLevel} · WAVE ${Math.min(round, totalRounds)}/${totalRounds}`
+            : `${Math.min(round, totalRounds)} / ${totalRounds}`
           : modeLabel;
-    const displayedTrials = activeLevel === 2 ? getKeepTrialProgress() : progress.completedCount;
-    trialsElement.textContent = `${displayedTrials} / ${progress.total}`;
+    trialsElement.textContent = `${currentTrialCount} / ${currentTrialTotal}`;
     guardiansElement.textContent = activeMode === "combat" && trialManager.gameState !== "ready"
       ? String(enemies.length).padStart(2, "0")
       : "—";
@@ -470,19 +512,27 @@
     keepCompletedTrials.add(trialId);
     score += 100;
     keepRuneProgress = 0;
+    updateTrialProgress();
 
-    if (keepCompletedTrials.size === KEEP_TRIALS.length) {
-      objective.textContent = "All keep trials complete. Prepare for the guardians.";
-      setPracticeFeedback("All three trials complete! The keep guardians are gathering.", "success");
+    if (isKeepGateUnlocked()) {
+      objective.textContent = "The final castle gate opens. Prepare for the guardians.";
+      setPracticeFeedback("Opponent challenge and advanced puzzle complete! The final gate opens.", "success");
       beginKeepCombat();
       return;
     }
 
-    const nextTrial = KEEP_TRIALS.find((trial) => !keepCompletedTrials.has(trial.id));
+    const nextRequiredTrial = KEEP_GATE_REQUIREMENTS.find((trial) => !keepCompletedTrials.has(trial.id));
+    const nextTrial = KEEP_TRIALS.find((trial) => trial.id === nextRequiredTrial.id);
     prepareKeepTrial(nextTrial.id);
     const completedTrial = KEEP_TRIALS.find((trial) => trial.id === trialId);
-    objective.textContent = `${completedTrial.label} complete. Travel to another chamber.`;
-    setPracticeFeedback(`${completedTrial.label} complete! +100 renown. Next: ${nextTrial.label}.`, "success");
+    const remainingObjectives = KEEP_GATE_REQUIREMENTS
+      .filter((trial) => !keepCompletedTrials.has(trial.id))
+      .map((trial) => trial.label);
+    objective.textContent = `${completedTrial.label} complete. Final gate still needs: ${remainingObjectives.join(" and ")}.`;
+    setPracticeFeedback(
+      `${completedTrial.label} complete! +100 renown. Still required: ${remainingObjectives.join(" and ")}.`,
+      "success"
+    );
     updateHud();
   }
 
@@ -629,7 +679,8 @@
     particles = [];
     practiceFeedback.hidden = true;
     keys.clear();
-    objective.textContent = "Reach the target, Warden, and rune altar in any order. Wait or press Space to hop over moving wards.";
+    objective.textContent = "Final gate needs the opponent and advanced puzzle. Target practice is optional.";
+    updateTrialProgress();
     updateHud();
     hideOverlay();
     lastTime = performance.now();
@@ -915,10 +966,39 @@
       ctx.strokeStyle = "#777365";
       ctx.lineWidth = 5;
       ctx.stroke();
-      ctx.fillStyle = "rgba(190, 160, 99, .17)";
-      ctx.fillRect(x - 31, 77, 62, 55);
-      ctx.fillStyle = "rgba(232, 197, 130, .22)";
-      ctx.fillRect(x - 2, 85, 4, 47);
+      if (x === WIDTH / 2) {
+        if (isKeepGateUnlocked()) {
+          const passage = ctx.createLinearGradient(0, 70, 0, 136);
+          passage.addColorStop(0, "#13191a");
+          passage.addColorStop(1, "#716044");
+          ctx.fillStyle = passage;
+          ctx.fillRect(x - 31, 77, 62, 55);
+          ctx.fillStyle = "#554b3c";
+          ctx.fillRect(x - 31, 77, 10, 55);
+          ctx.fillRect(x + 21, 77, 10, 55);
+          ctx.fillStyle = "rgba(232, 197, 130, .25)";
+          ctx.fillRect(x - 4, 83, 8, 49);
+        } else {
+          ctx.fillStyle = "#554334";
+          ctx.fillRect(x - 31, 77, 62, 55);
+          for (let barX = x - 24; barX <= x + 20; barX += 15) {
+            ctx.fillStyle = "#8a704e";
+            ctx.fillRect(barX, 78, 7, 53);
+            ctx.fillStyle = "rgba(20, 22, 20, .5)";
+            ctx.fillRect(barX + 5, 78, 2, 53);
+          }
+          ctx.fillStyle = "#d7b86f";
+          ctx.fillRect(x - 3, 97, 6, 15);
+          ctx.beginPath();
+          ctx.arc(x, 95, 4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else {
+        ctx.fillStyle = "rgba(190, 160, 99, .17)";
+        ctx.fillRect(x - 31, 77, 62, 55);
+        ctx.fillStyle = "rgba(232, 197, 130, .22)";
+        ctx.fillRect(x - 2, 85, 4, 47);
+      }
     }
 
     ctx.fillStyle = "#34373a";

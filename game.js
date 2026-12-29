@@ -29,6 +29,7 @@
   const timerElement = document.getElementById("hud-timer");
   const heartsElement = document.getElementById("hearts");
   const scoreElement = document.getElementById("hud-score");
+  const spaceActionElement = document.getElementById("space-action");
   const trialManager = window.KnightsTrialManager;
 
   const WIDTH = canvas.width;
@@ -53,6 +54,13 @@
     { id: "keep-warden", label: "Warden's Test", x: KEEP_WARDEN.x, y: KEEP_WARDEN.y, reach: WARDEN_REACH },
     { id: "keep-runes", label: "Rune Sequence", x: 495, y: 183, reach: 185 }
   ];
+  const KEEP_BLOCKER_PATHS = [
+    { axis: "x", from: 260, to: 700, fixed: 306, width: 76, height: 20, speed: 90, phase: 0 },
+    { axis: "x", from: 300, to: 650, fixed: 376, width: 62, height: 18, speed: 72, phase: 1.8 },
+    { axis: "y", from: 220, to: 430, fixed: 700, width: 20, height: 60, speed: 58, phase: .9 }
+  ];
+  const KEEP_HOP_DURATION = .7;
+  const KEEP_HOP_HEIGHT = 28;
   const RUNES = [
     { id: "crown", label: "CROWN", x: 610, y: 310 },
     { id: "moon", label: "MOON", x: 710, y: 310 },
@@ -67,7 +75,7 @@
   ];
   const keys = new Set();
   const totalRounds = 3;
-  const player = { x: WIDTH / 2, y: HEIGHT / 2, radius: 20, speed: 225, health: 5, facingX: 1, facingY: 0, attack: 0, invulnerable: 0, turnPulse: 0 };
+  const player = { x: WIDTH / 2, y: HEIGHT / 2, radius: 20, speed: 225, health: 5, facingX: 1, facingY: 0, attack: 0, invulnerable: 0, turnPulse: 0, jumpTimer: 0 };
   let enemies = [];
   let particles = [];
   let activeMode = "combat";
@@ -144,6 +152,7 @@
     guardiansElement.textContent = activeMode === "combat" && trialManager.gameState !== "ready"
       ? String(enemies.length).padStart(2, "0")
       : "—";
+    spaceActionElement.textContent = activeLevel === 2 && activeMode === "keep-trials" ? "HOP" : "STRIKE";
     scoreElement.textContent = String(score).padStart(4, "0");
     timerElement.textContent = formatRunTime(runElapsed);
     heartsElement.replaceChildren();
@@ -205,7 +214,7 @@
     showOverlay(
       "THE JOURNEY BEGINS",
       "Choose your<br><em>level.</em>",
-      "Unlock the keep's distant trial chambers and guardian waves by completing Level 1.",
+      "Unlock the keep's distant trials, moving wards, and guardian waves by completing Level 1.",
       ""
     );
     overlayNote.textContent = gateUnlocked ? "LEVEL 2 UNLOCKED" : "COMPLETE LEVEL 1 TO UNLOCK LEVEL 2";
@@ -291,6 +300,7 @@
     player.facingX = 1;
     player.facingY = 0;
     player.turnPulse = 0;
+    player.jumpTimer = 0;
     player.attack = 0;
     player.invulnerable = 0;
     attackCooldown = 0;
@@ -438,6 +448,7 @@
     trialManager.startTrial("combat", "keep-guardians");
     player.x = WIDTH / 2;
     player.y = HEIGHT / 2 + 70;
+    player.jumpTimer = 0;
     objective.textContent = "The keep's guardians emerge. Defeat all three waves.";
     practiceFeedback.hidden = true;
     round = 0;
@@ -528,6 +539,39 @@
     }
   }
 
+  function getKeepBlockers() {
+    return KEEP_BLOCKER_PATHS.map((path) => {
+      const distance = path.to - path.from;
+      const travel = ((elapsed + path.phase) * path.speed) % (distance * 2);
+      const position = travel <= distance ? path.from + travel : path.to - (travel - distance);
+      return {
+        ...path,
+        x: path.axis === "x" ? position : path.fixed,
+        y: path.axis === "y" ? position : path.fixed
+      };
+    });
+  }
+
+  function distanceToKeepBlocker(x, y, blocker) {
+    const closestX = Math.max(blocker.x - blocker.width / 2, Math.min(x, blocker.x + blocker.width / 2));
+    const closestY = Math.max(blocker.y - blocker.height / 2, Math.min(y, blocker.y + blocker.height / 2));
+    return Math.hypot(x - closestX, y - closestY);
+  }
+
+  function isBlockedByKeepBlocker(x, y) {
+    if (activeLevel !== 2 || activeMode !== "keep-trials" || player.jumpTimer > 0) return false;
+    return getKeepBlockers().some((blocker) => {
+      const nextDistance = distanceToKeepBlocker(x, y, blocker);
+      return nextDistance < player.radius
+        && nextDistance < distanceToKeepBlocker(player.x, player.y, blocker);
+    });
+  }
+
+  function hopOverKeepBlockers() {
+    if (activeMode !== "keep-trials" || trialManager.gameState !== "playing" || player.jumpTimer > 0) return;
+    player.jumpTimer = KEEP_HOP_DURATION;
+  }
+
   function spawnRound() {
     round += 1;
     const count = round + 2;
@@ -568,6 +612,7 @@
     player.facingX = 1;
     player.facingY = 0;
     player.turnPulse = 0;
+    player.jumpTimer = 0;
     score = 0;
     round = 0;
     elapsed = 0;
@@ -578,7 +623,7 @@
     particles = [];
     practiceFeedback.hidden = true;
     keys.clear();
-    objective.textContent = "Explore the keep. Reach the target, Warden, and rune altar in any order.";
+    objective.textContent = "Reach the target, Warden, and rune altar in any order. Wait or press Space to hop over moving wards.";
     updateHud();
     hideOverlay();
     lastTime = performance.now();
@@ -598,6 +643,7 @@
     player.facingX = 1;
     player.facingY = 0;
     player.turnPulse = 0;
+    player.jumpTimer = 0;
     player.attack = 0;
     player.invulnerable = 0;
     round = 0;
@@ -638,6 +684,7 @@
     player.facingX = 1;
     player.facingY = 0;
     player.turnPulse = 0;
+    player.jumpTimer = 0;
     player.attack = 0;
     player.invulnerable = 0;
     round = 0;
@@ -728,6 +775,7 @@
     player.attack = Math.max(0, player.attack - delta);
     player.invulnerable = Math.max(0, player.invulnerable - delta);
     player.turnPulse = Math.max(0, player.turnPulse - delta);
+    player.jumpTimer = Math.max(0, player.jumpTimer - delta);
 
     if (trialManager.gameState === "playing") {
       let moveX = 0;
@@ -745,9 +793,11 @@
         player.facingY = moveY;
         const nextX = Math.max(ARENA_BOUNDS.left, Math.min(ARENA_BOUNDS.right, player.x + moveX * player.speed * delta));
         const nextY = Math.max(ARENA_BOUNDS.top, Math.min(ARENA_BOUNDS.bottom, player.y + moveY * player.speed * delta));
-        const collidesAtX = enemies.some((enemy) => Math.hypot(nextX - enemy.x, player.y - enemy.y) < player.radius + enemy.radius);
+        const collidesAtX = enemies.some((enemy) => Math.hypot(nextX - enemy.x, player.y - enemy.y) < player.radius + enemy.radius)
+          || isBlockedByKeepBlocker(nextX, player.y);
         if (!collidesAtX) player.x = nextX;
-        const collidesAtY = enemies.some((enemy) => Math.hypot(player.x - enemy.x, nextY - enemy.y) < player.radius + enemy.radius);
+        const collidesAtY = enemies.some((enemy) => Math.hypot(player.x - enemy.x, nextY - enemy.y) < player.radius + enemy.radius)
+          || isBlockedByKeepBlocker(player.x, nextY);
         if (!collidesAtY) player.y = nextY;
       }
 
@@ -1109,6 +1159,51 @@
     ctx.fillRect(55, 116, WIDTH - 110, 374);
   }
 
+  function drawKeepBlockers() {
+    ctx.save();
+    ctx.font = "bold 8px 'DM Sans', sans-serif";
+    ctx.textAlign = "center";
+    for (const blocker of getKeepBlockers()) {
+      const left = blocker.x - blocker.width / 2;
+      const top = blocker.y - blocker.height / 2;
+      ctx.shadowColor = "rgba(244, 177, 81, .75)";
+      ctx.shadowBlur = 10;
+      ctx.fillStyle = "#68472e";
+      ctx.strokeStyle = "#f0c36e";
+      ctx.lineWidth = 2;
+      ctx.fillRect(left, top, blocker.width, blocker.height);
+      ctx.strokeRect(left + 1, top + 1, blocker.width - 2, blocker.height - 2);
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = "#ffdc8e";
+      if (blocker.axis === "x") {
+        ctx.fillRect(left + 8, blocker.y - 1, blocker.width - 16, 2);
+        ctx.fillText("WARD", blocker.x, blocker.y - 5);
+        for (const direction of [-1, 1]) {
+          const arrowX = blocker.x + direction * (blocker.width / 2 - 7);
+          ctx.beginPath();
+          ctx.moveTo(arrowX + direction * 3, blocker.y);
+          ctx.lineTo(arrowX - direction * 2, blocker.y - 4);
+          ctx.lineTo(arrowX - direction * 2, blocker.y + 4);
+          ctx.closePath();
+          ctx.fill();
+        }
+      } else {
+        ctx.fillRect(blocker.x - 1, top + 8, 2, blocker.height - 16);
+        ctx.fillText("WARD", blocker.x + 28, blocker.y + 3);
+        for (const direction of [-1, 1]) {
+          const arrowY = blocker.y + direction * (blocker.height / 2 - 7);
+          ctx.beginPath();
+          ctx.moveTo(blocker.x, arrowY + direction * 3);
+          ctx.lineTo(blocker.x - 4, arrowY - direction * 2);
+          ctx.lineTo(blocker.x + 4, arrowY - direction * 2);
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+    }
+    ctx.restore();
+  }
+
   function drawKeepTrialStations() {
     const stations = [
       { trial: KEEP_TRIALS[0], number: "01", label: "WEST ARMORY", labelY: KEEP_TARGET.y - 60 },
@@ -1343,6 +1438,8 @@
   function drawPlayer() {
     ctx.save();
     ctx.translate(player.x, player.y);
+    const hopProgress = 1 - player.jumpTimer / KEEP_HOP_DURATION;
+    const hopHeight = player.jumpTimer > 0 ? Math.sin(Math.PI * hopProgress) * KEEP_HOP_HEIGHT : 0;
 
     ctx.fillStyle = "rgba(64, 224, 187, .12)";
     ctx.strokeStyle = "rgba(143, 255, 219, .85)";
@@ -1370,6 +1467,7 @@
       ctx.fill();
 
       ctx.save();
+      ctx.translate(0, -hopHeight);
       ctx.rotate(Math.atan2(player.facingY, player.facingX));
       ctx.scale(1.15, 1.15);
 
@@ -1467,6 +1565,7 @@
     ctx.clearRect(0, 0, WIDTH, HEIGHT);
     drawFloor();
     if (activeLevel === 2) {
+      if (activeMode === "keep-trials") drawKeepBlockers();
       drawKeepTrialStations();
       drawTrainingTarget(KEEP_TARGET);
       drawWardenOpponent(KEEP_WARDEN);
@@ -1529,7 +1628,10 @@
       else if (activeMode === "sequence") attemptRuneSequence();
       else attemptPractice();
     }
-    if (event.code === "Space" || key === " ") attack();
+    if (event.code === "Space" && !event.repeat) {
+      if (activeMode === "keep-trials") hopOverKeepBlockers();
+      else attack();
+    }
     if (event.key === "Enter" && trialManager.gameState !== "playing") {
       if (currentScreen === "level1-menu" && overlay.classList.contains("hidden")) showLevelOneMenu();
       else handlePrimaryAction();

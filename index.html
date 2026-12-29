@@ -40,7 +40,7 @@
       </div>
 
       <div class="arena-wrap">
-        <canvas id="game" width="960" height="540" aria-label="Castle trial arena. Move with WASD or arrow keys. Use E to interact with the target, Warden, or rune switches.">
+        <canvas id="game" width="960" height="540" aria-label="Castle trial arena. Move with WASD or arrow keys. Use E to interact with the target, Warden, or rune switches. Press Space to hop over Level 2 moving wards.">
           Your browser does not support the HTML canvas element.
         </canvas>
         <div class="practice-feedback" id="practice-feedback" role="status" aria-live="polite" hidden></div>
@@ -72,7 +72,7 @@
           <span class="key-hint"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>MOVE</span></span>
           <span class="key-hint horizontal-hint"><kbd>←</kbd><kbd>→</kbd><span>LEFT / RIGHT</span></span>
           <span class="key-hint"><kbd>E</kbd><span>INTERACT</span></span>
-          <span class="key-hint"><kbd>SPACE</kbd><span>STRIKE</span></span>
+          <span class="key-hint"><kbd>SPACE</kbd><span id="space-action">STRIKE</span></span>
         </div>
       </footer>
     </section>

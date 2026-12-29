@@ -16,6 +16,7 @@
 
   const WIDTH = canvas.width;
   const HEIGHT = canvas.height;
+  const ARENA_BOUNDS = { left: 82, right: WIDTH - 82, top: 148, bottom: HEIGHT - 75 };
   const keys = new Set();
   const totalRounds = 3;
   const player = { x: WIDTH / 2, y: HEIGHT / 2, radius: 15, speed: 225, health: 5, facingX: 1, facingY: 0, attack: 0, invulnerable: 0 };
@@ -68,8 +69,8 @@
       const angle = (Math.PI * 2 * i) / count - Math.PI / 2;
       const distance = 205 + (i % 2) * 35;
       enemies.push({
-        x: WIDTH / 2 + Math.cos(angle) * distance,
-        y: HEIGHT / 2 + Math.sin(angle) * distance,
+        x: Math.max(ARENA_BOUNDS.left, Math.min(ARENA_BOUNDS.right, WIDTH / 2 + Math.cos(angle) * distance)),
+        y: Math.max(ARENA_BOUNDS.top, Math.min(ARENA_BOUNDS.bottom, HEIGHT / 2 + 40 + Math.sin(angle) * distance)),
         radius: 15,
         health: round === 3 ? 3 : 2,
         speed: 44 + round * 8 + (i % 2) * 7,
@@ -154,8 +155,8 @@
       return;
     }
     const distance = Math.hypot(player.x - enemy.x, player.y - enemy.y) || 1;
-    player.x += ((player.x - enemy.x) / distance) * 22;
-    player.y += ((player.y - enemy.y) / distance) * 22;
+    player.x = Math.max(ARENA_BOUNDS.left, Math.min(ARENA_BOUNDS.right, player.x + ((player.x - enemy.x) / distance) * 22));
+    player.y = Math.max(ARENA_BOUNDS.top, Math.min(ARENA_BOUNDS.bottom, player.y + ((player.y - enemy.y) / distance) * 22));
   }
 
   function update(delta) {
@@ -180,8 +181,8 @@
         player.facingY = moveY;
         player.x += moveX * player.speed * delta;
         player.y += moveY * player.speed * delta;
-        player.x = Math.max(42, Math.min(WIDTH - 42, player.x));
-        player.y = Math.max(42, Math.min(HEIGHT - 42, player.y));
+        player.x = Math.max(ARENA_BOUNDS.left, Math.min(ARENA_BOUNDS.right, player.x));
+        player.y = Math.max(ARENA_BOUNDS.top, Math.min(ARENA_BOUNDS.bottom, player.y));
       }
 
       for (const enemy of enemies) {
@@ -193,6 +194,8 @@
         if (distance > player.radius + enemy.radius + 5) {
           enemy.x += (dx / distance) * enemy.speed * delta;
           enemy.y += (dy / distance) * enemy.speed * delta;
+          enemy.x = Math.max(ARENA_BOUNDS.left, Math.min(ARENA_BOUNDS.right, enemy.x));
+          enemy.y = Math.max(ARENA_BOUNDS.top, Math.min(ARENA_BOUNDS.bottom, enemy.y));
         } else if (enemy.attackCooldown <= 0) {
           enemy.attackCooldown = 1.1 + Math.random() * .35;
           damagePlayer(enemy);
@@ -230,43 +233,189 @@
   }
 
   function drawFloor() {
-    ctx.fillStyle = "#20261e";
+    ctx.fillStyle = "#171c20";
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
-    const tile = 48;
-    for (let y = 0; y < HEIGHT; y += tile) {
-      for (let x = 0; x < WIDTH; x += tile) {
-        const shade = ((x / tile + y / tile) % 2 === 0) ? "#22281f" : "#20251e";
-        ctx.fillStyle = shade;
-        ctx.fillRect(x, y, tile, tile);
-        ctx.strokeStyle = "rgba(191, 177, 132, .055)";
-        ctx.strokeRect(x + .5, y + .5, tile, tile);
+    const floor = ctx.createLinearGradient(0, 120, 0, HEIGHT);
+    floor.addColorStop(0, "#55564a");
+    floor.addColorStop(1, "#343b35");
+    ctx.fillStyle = floor;
+    ctx.fillRect(55, 116, WIDTH - 110, 374);
+
+    for (let row = 0, y = 122; y < 486; row += 1, y += 42) {
+      const offset = row % 2 === 0 ? 0 : 27;
+      for (let x = 58 - offset; x < WIDTH - 55; x += 54) {
+        ctx.fillStyle = (Math.floor((x + offset) / 54 + row) % 2 === 0) ? "rgba(211, 202, 169, .045)" : "rgba(21, 29, 28, .09)";
+        ctx.fillRect(x + 2, y + 2, 50, 38);
+        ctx.strokeStyle = "rgba(223, 211, 177, .16)";
+        ctx.lineWidth = 1;
+        ctx.strokeRect(x + 2.5, y + 2.5, 49, 37);
+        ctx.strokeStyle = "rgba(21, 26, 25, .18)";
+        ctx.beginPath();
+        ctx.moveTo(x + 6, y + 34);
+        ctx.lineTo(x + 46, y + 34);
+        ctx.stroke();
       }
     }
-    ctx.strokeStyle = "rgba(193, 166, 105, .19)";
-    ctx.lineWidth = 2;
-    ctx.strokeRect(27, 27, WIDTH - 54, HEIGHT - 54);
-    ctx.strokeStyle = "rgba(193, 166, 105, .09)";
-    ctx.lineWidth = 1;
-    ctx.strokeRect(35, 35, WIDTH - 70, HEIGHT - 70);
 
-    for (let i = 0; i < 4; i += 1) {
-      const x = i % 2 === 0 ? 74 : WIDTH - 74;
-      const y = i < 2 ? 74 : HEIGHT - 74;
-      ctx.fillStyle = "#343a2c";
-      ctx.fillRect(x - 9, y - 9, 18, 18);
-      ctx.strokeStyle = "#8f8058";
-      ctx.strokeRect(x - 9.5, y - 9.5, 19, 19);
-      ctx.fillStyle = "rgba(201, 169, 105, .15)";
+    ctx.fillStyle = "rgba(181, 160, 112, .09)";
+    ctx.beginPath();
+    ctx.moveTo(456, 132);
+    ctx.lineTo(504, 132);
+    ctx.lineTo(590, 486);
+    ctx.lineTo(370, 486);
+    ctx.closePath();
+    ctx.fill();
+    for (let y = 160; y < 480; y += 48) {
+      const halfWidth = 25 + ((y - 132) / 354) * 85;
+      ctx.strokeStyle = "rgba(224, 197, 139, .11)";
       ctx.beginPath();
-      ctx.arc(x, y, 3 + Math.sin(elapsed * 2 + i) * .5, 0, Math.PI * 2);
+      ctx.moveTo(WIDTH / 2 - halfWidth, y);
+      ctx.lineTo(WIDTH / 2 + halfWidth, y);
+      ctx.stroke();
+    }
+
+    function drawPlatform(x, y) {
+      ctx.fillStyle = "rgba(13, 18, 18, .35)";
+      ctx.fillRect(x - 3, y + 24, 112, 15);
+      ctx.fillStyle = "#343c3b";
+      ctx.fillRect(x, y + 9, 106, 23);
+      ctx.fillStyle = "#737568";
+      ctx.fillRect(x + 3, y, 100, 13);
+      ctx.fillStyle = "#878574";
+      ctx.fillRect(x + 8, y + 3, 90, 7);
+      ctx.strokeStyle = "rgba(223, 196, 139, .38)";
+      ctx.strokeRect(x + 3.5, y + 1.5, 99, 11);
+      ctx.fillStyle = "rgba(26, 31, 29, .5)";
+      ctx.fillRect(x + 49, y + 4, 8, 4);
+    }
+    drawPlatform(128, 178);
+    drawPlatform(WIDTH - 234, 178);
+
+    ctx.fillStyle = "#3e4747";
+    ctx.fillRect(0, 20, WIDTH, 118);
+    ctx.fillStyle = "#59605a";
+    ctx.fillRect(0, 20, WIDTH, 10);
+    for (let row = 0; row < 4; row += 1) {
+      const y = 35 + row * 25;
+      ctx.fillStyle = row % 2 === 0 ? "#424b49" : "#48514d";
+      ctx.fillRect(0, y, WIDTH, 23);
+      ctx.strokeStyle = "rgba(202, 199, 174, .17)";
+      ctx.beginPath();
+      ctx.moveTo(0, y + 22.5);
+      ctx.lineTo(WIDTH, y + 22.5);
+      ctx.stroke();
+      for (let x = (row % 2) * 38; x < WIDTH; x += 76) {
+        ctx.strokeStyle = "rgba(20, 27, 28, .28)";
+        ctx.beginPath();
+        ctx.moveTo(x, y + 3);
+        ctx.lineTo(x, y + 20);
+        ctx.stroke();
+      }
+    }
+
+    for (let x = 0; x < WIDTH; x += 54) {
+      ctx.fillStyle = x % 108 === 0 ? "#737568" : "#686d62";
+      ctx.fillRect(x + 2, 12, 42, 18);
+      ctx.fillStyle = "rgba(225, 217, 187, .18)";
+      ctx.fillRect(x + 5, 14, 36, 2);
+    }
+
+    function drawTower(x) {
+      ctx.fillStyle = "#323a3a";
+      ctx.fillRect(x - 37, 43, 74, 103);
+      ctx.fillStyle = "#555d56";
+      ctx.fillRect(x - 43, 39, 86, 19);
+      ctx.fillStyle = "#727568";
+      for (let i = 0; i < 4; i += 1) ctx.fillRect(x - 42 + i * 24, 28, 15, 19);
+      ctx.fillStyle = "#292f30";
+      ctx.fillRect(x - 10, 83, 20, 40);
+      ctx.fillStyle = "#c09a5f";
+      ctx.fillRect(x - 2, 99, 3, 3);
+      ctx.strokeStyle = "rgba(222, 208, 171, .23)";
+      ctx.strokeRect(x - 34.5, 46.5, 69, 96);
+    }
+    drawTower(58);
+    drawTower(WIDTH - 58);
+
+    ctx.fillStyle = "#2b3232";
+    ctx.beginPath();
+    ctx.moveTo(394, 137);
+    ctx.lineTo(394, 84);
+    ctx.quadraticCurveTo(394, 39, 480, 39);
+    ctx.quadraticCurveTo(566, 39, 566, 84);
+    ctx.lineTo(566, 137);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = "#83806c";
+    ctx.lineWidth = 7;
+    ctx.stroke();
+    ctx.fillStyle = "#171f20";
+    ctx.beginPath();
+    ctx.moveTo(409, 135);
+    ctx.lineTo(409, 86);
+    ctx.quadraticCurveTo(409, 55, 480, 55);
+    ctx.quadraticCurveTo(551, 55, 551, 86);
+    ctx.lineTo(551, 135);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = "#554334";
+    ctx.fillRect(419, 101, 122, 34);
+    for (let x = 430; x <= 530; x += 20) {
+      ctx.fillStyle = "#765d42";
+      ctx.fillRect(x, 102, 10, 32);
+      ctx.fillStyle = "rgba(20, 22, 20, .45)";
+      ctx.fillRect(x + 8, 102, 2, 31);
+    }
+    ctx.fillStyle = "#c2a66a";
+    ctx.fillRect(477, 111, 6, 15);
+    ctx.beginPath();
+    ctx.arc(480, 108, 4, 0, Math.PI * 2);
+    ctx.fill();
+
+    for (const x of [364, 596]) {
+      ctx.fillStyle = "#c88a46";
+      ctx.fillRect(x - 2, 92, 4, 25);
+      ctx.beginPath();
+      ctx.arc(x, 88 + Math.sin(elapsed * 5 + x) * 2, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "rgba(230, 158, 71, .16)";
+      ctx.beginPath();
+      ctx.arc(x, 90, 17, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    const centerGlow = ctx.createRadialGradient(WIDTH / 2, HEIGHT / 2, 15, WIDTH / 2, HEIGHT / 2, 280);
-    centerGlow.addColorStop(0, "rgba(178, 151, 89, .055)");
-    centerGlow.addColorStop(1, "rgba(178, 151, 89, 0)");
+    for (const side of [0, WIDTH - 70]) {
+      ctx.fillStyle = "#353d3c";
+      ctx.fillRect(side, 119, 70, HEIGHT - 119);
+      ctx.fillStyle = "#515952";
+      ctx.fillRect(side, 119, 9, HEIGHT - 119);
+      for (let y = 126; y < HEIGHT; y += 38) {
+        ctx.fillStyle = y % 76 === 0 ? "#414947" : "#47504c";
+        ctx.fillRect(side + 9, y, 61, 35);
+        ctx.strokeStyle = "rgba(204, 197, 168, .14)";
+        ctx.strokeRect(side + 9.5, y + .5, 60, 34);
+      }
+    }
+
+    ctx.fillStyle = "#414947";
+    ctx.fillRect(0, 486, WIDTH, 54);
+    ctx.fillStyle = "#687067";
+    ctx.fillRect(0, 486, WIDTH, 8);
+    for (let x = 0; x < WIDTH; x += 58) {
+      ctx.fillStyle = "#515a54";
+      ctx.fillRect(x + 2, 497, 54, 39);
+      ctx.strokeStyle = "rgba(213, 205, 174, .16)";
+      ctx.strokeRect(x + 2.5, 497.5, 53, 38);
+    }
+
+    ctx.strokeStyle = "rgba(215, 194, 147, .3)";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(73, 134, WIDTH - 146, 348);
+    const centerGlow = ctx.createRadialGradient(WIDTH / 2, 300, 25, WIDTH / 2, 300, 340);
+    centerGlow.addColorStop(0, "rgba(222, 191, 121, .07)");
+    centerGlow.addColorStop(1, "rgba(222, 191, 121, 0)");
     ctx.fillStyle = centerGlow;
-    ctx.fillRect(0, 0, WIDTH, HEIGHT);
+    ctx.fillRect(55, 116, WIDTH - 110, 374);
   }
 
   function drawKnight(x, y, facingX, facingY, isPlayer, flash, attackTimer) {

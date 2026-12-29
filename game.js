@@ -13,6 +13,7 @@
   const guardiansLabel = document.getElementById("guardians");
   const heartsElement = document.getElementById("hearts");
   const scoreElement = document.getElementById("score");
+  const trialManager = window.KnightsTrialManager;
 
   const WIDTH = canvas.width;
   const HEIGHT = canvas.height;
@@ -24,7 +25,6 @@
   let particles = [];
   let round = 0;
   let score = 0;
-  let state = "ready";
   let lastTime = 0;
   let elapsed = 0;
   let attackCooldown = 0;
@@ -35,8 +35,8 @@
   }
 
   function updateHud() {
-    roundLabel.textContent = state === "ready" ? "— / 3" : `${Math.min(round, totalRounds)} / ${totalRounds}`;
-    guardiansLabel.textContent = state === "ready" ? "—" : String(enemies.length).padStart(2, "0");
+    roundLabel.textContent = trialManager.gameState === "ready" ? "— / 3" : `${Math.min(round, totalRounds)} / ${totalRounds}`;
+    guardiansLabel.textContent = trialManager.gameState === "ready" ? "—" : String(enemies.length).padStart(2, "0");
     scoreElement.textContent = String(score).padStart(4, "0");
     heartsElement.replaceChildren();
     for (let i = 0; i < 5; i += 1) {
@@ -81,10 +81,10 @@
     objective.textContent = round === totalRounds ? "Last round. Hold nothing back." : "Defeat the keep's guardians";
     setText(guardiansLabel, String(enemies.length).padStart(2, "0"));
     setText(roundLabel, `${round} / ${totalRounds}`);
-    state = "playing";
   }
 
   function startGame() {
+    trialManager.startTrial("combat", "keep-guardians");
     player.x = WIDTH / 2;
     player.y = HEIGHT / 2;
     player.health = 5;
@@ -116,7 +116,7 @@
   }
 
   function attack() {
-    if (state !== "playing" || attackCooldown > 0) return;
+    if (trialManager.gameState !== "playing" || attackCooldown > 0) return;
     attackCooldown = .42;
     player.attack = .22;
     const reach = 58;
@@ -147,7 +147,7 @@
     addParticles(player.x, player.y, "#cf6250", 10);
     updateHud();
     if (player.health <= 0) {
-      state = "lost";
+      if (!trialManager.failCurrentTrial()) throw new Error("Unable to fail the current combat trial.");
       objective.textContent = "The keep claims another challenger";
       showOverlay("THE TRIAL IS OVER", "The night<br><em>takes you.</em>", "The guardians remain. Regroup, catch your breath, and try the trial again.", "Try again");
       updateHud();
@@ -165,7 +165,7 @@
     player.invulnerable = Math.max(0, player.invulnerable - delta);
     player.turnPulse = Math.max(0, player.turnPulse - delta);
 
-    if (state === "playing") {
+    if (trialManager.gameState === "playing") {
       let moveX = 0;
       let moveY = 0;
       if (keys.has("ArrowLeft") || keys.has("a")) moveX -= 1;
@@ -205,7 +205,9 @@
       }
       if (enemies.length === 0) {
         if (round >= totalRounds) {
-          state = "won";
+          if (!trialManager.completeCombatTrial("keep-guardians")) {
+            throw new Error("Unable to complete the current combat trial.");
+          }
           score += player.health * 50;
           objective.textContent = "The old throne is yours";
           showOverlay("TRIAL COMPLETE", "The keep<br><em>is yours.</em>", `The guardians fall silent. You leave the keep with ${score} renown and a name worth remembering.`, "Play again");
@@ -217,7 +219,7 @@
       }
       if (transitionTimer > 0) {
         transitionTimer -= delta;
-        if (transitionTimer <= 0 && state === "playing") {
+        if (transitionTimer <= 0 && trialManager.gameState === "playing") {
           spawnRound();
           updateHud();
         }
@@ -620,7 +622,7 @@
     if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", " "].includes(event.key)) event.preventDefault();
     keys.add(key);
     if (event.code === "Space" || key === " ") attack();
-    if (event.key === "Enter" && state !== "playing") startGame();
+    if (event.key === "Enter" && trialManager.gameState !== "playing") startGame();
   });
   window.addEventListener("keyup", (event) => {
     const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;

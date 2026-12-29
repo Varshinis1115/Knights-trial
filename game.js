@@ -16,10 +16,12 @@
   const overlayCopy = document.getElementById("overlay-copy");
   const overlayEyebrow = document.getElementById("overlay-eyebrow");
   const objective = document.getElementById("objective");
-  const roundLabel = document.getElementById("round");
-  const guardiansLabel = document.getElementById("guardians");
+  const levelElement = document.getElementById("hud-level");
+  const trialsElement = document.getElementById("hud-trials");
+  const guardiansElement = document.getElementById("hud-guardians");
+  const timerElement = document.getElementById("hud-timer");
   const heartsElement = document.getElementById("hearts");
-  const scoreElement = document.getElementById("score");
+  const scoreElement = document.getElementById("hud-score");
   const trialManager = window.KnightsTrialManager;
 
   const WIDTH = canvas.width;
@@ -57,12 +59,9 @@
   let score = 0;
   let lastTime = 0;
   let elapsed = 0;
+  let runElapsed = 0;
   let attackCooldown = 0;
   let transitionTimer = 0;
-
-  function setText(element, text) {
-    element.textContent = text;
-  }
 
   function getTrialProgress() {
     const completed = trialManager.completedTrials.puzzle;
@@ -90,22 +89,32 @@
     gateStatusElement.dataset.unlocked = String(gateUnlocked);
     gateStatusElement.setAttribute("aria-label", `Castle gate ${gateUnlocked ? "open" : "sealed"}; ${completedCount} of ${REQUIRED_TRIALS.length} required trials complete`);
     trialProgressElement.setAttribute("aria-label", `${completedCount} of ${REQUIRED_TRIALS.length} required trials complete`);
+    trialsElement.textContent = `${completedCount} / ${REQUIRED_TRIALS.length}`;
     startButton.disabled = !gateUnlocked;
     startButton.querySelector("span").textContent = gateUnlocked ? "Enter the arena" : "Gate locked";
   }
 
+  function formatRunTime(seconds) {
+    const totalSeconds = Math.floor(seconds);
+    const minutes = Math.floor(totalSeconds / 60);
+    const remainingSeconds = totalSeconds % 60;
+    return `${String(minutes).padStart(2, "0")}:${String(remainingSeconds).padStart(2, "0")}`;
+  }
+
   function updateHud() {
-    if (trialManager.gameState === "ready") {
-      roundLabel.textContent = "— / 3";
-      guardiansLabel.textContent = "—";
-    } else if (activeMode !== "combat") {
-      roundLabel.textContent = activeMode === "warden" ? "WARDEN" : activeMode === "sequence" ? "RUNES" : "PRACTICE";
-      guardiansLabel.textContent = "—";
-    } else {
-      roundLabel.textContent = `${Math.min(round, totalRounds)} / ${totalRounds}`;
-      guardiansLabel.textContent = String(enemies.length).padStart(2, "0");
-    }
+    const progress = getTrialProgress();
+    const modeLabel = activeMode === "warden" ? "WARDEN" : activeMode === "sequence" ? "RUNES" : "PRACTICE";
+    levelElement.textContent = trialManager.gameState === "ready"
+      ? "—"
+      : activeMode === "combat"
+        ? `${Math.min(round, totalRounds)} / ${totalRounds}`
+        : modeLabel;
+    trialsElement.textContent = `${progress.completedCount} / ${progress.total}`;
+    guardiansElement.textContent = activeMode === "combat" && trialManager.gameState !== "ready"
+      ? String(enemies.length).padStart(2, "0")
+      : "—";
     scoreElement.textContent = String(score).padStart(4, "0");
+    timerElement.textContent = formatRunTime(runElapsed);
     heartsElement.replaceChildren();
     for (let i = 0; i < 5; i += 1) {
       const heart = document.createElement("span");
@@ -151,6 +160,7 @@
     round = 0;
     transitionTimer = 0;
     elapsed = 0;
+    runElapsed = 0;
     keys.clear();
     objective.textContent = objectiveText;
     practiceFeedback.hidden = true;
@@ -335,8 +345,6 @@
       });
     }
     objective.textContent = round === totalRounds ? "Last round. Hold nothing back." : "Defeat the keep's guardians";
-    setText(guardiansLabel, String(enemies.length).padStart(2, "0"));
-    setText(roundLabel, `${round} / ${totalRounds}`);
   }
 
   function startGame() {
@@ -359,6 +367,7 @@
     score = 0;
     round = 0;
     elapsed = 0;
+    runElapsed = 0;
     attackCooldown = 0;
     transitionTimer = 0;
     particles = [];
@@ -427,6 +436,10 @@
 
   function update(delta) {
     elapsed += delta;
+    if (trialManager.gameState === "playing") {
+      runElapsed += delta;
+      timerElement.textContent = formatRunTime(runElapsed);
+    }
     attackCooldown = Math.max(0, attackCooldown - delta);
     player.attack = Math.max(0, player.attack - delta);
     player.invulnerable = Math.max(0, player.invulnerable - delta);

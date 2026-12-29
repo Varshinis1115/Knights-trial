@@ -28,6 +28,7 @@
   const trialsElement = document.getElementById("hud-trials");
   const guardiansElement = document.getElementById("hud-guardians");
   const timerElement = document.getElementById("hud-timer");
+  const timerLabelElement = document.getElementById("hud-timer-label");
   const heartsElement = document.getElementById("hearts");
   const scoreElement = document.getElementById("hud-score");
   const spaceActionElement = document.getElementById("space-action");
@@ -63,6 +64,7 @@
     { id: "keep-warden", label: "Opponent challenge" },
     { id: "keep-runes", label: "Advanced puzzle" }
   ];
+  const KEEP_TRIAL_TIME_LIMIT = 120;
   const KEEP_BLOCKER_PATHS = [
     { axis: "x", from: 260, to: 700, fixed: 306, width: 76, height: 20, speed: 90, phase: 0 },
     { axis: "x", from: 300, to: 650, fixed: 376, width: 62, height: 18, speed: 72, phase: 1.8 },
@@ -99,6 +101,7 @@
   let lastTime = 0;
   let elapsed = 0;
   let runElapsed = 0;
+  let keepTimeRemaining = KEEP_TRIAL_TIME_LIMIT;
   let attackCooldown = 0;
   let transitionTimer = 0;
 
@@ -180,6 +183,16 @@
     return `${String(minutes).padStart(2, "0")}:${String(remainingSeconds).padStart(2, "0")}`;
   }
 
+  function updateTimerHud() {
+    const keepCountdown = activeLevel === 2;
+    timerLabelElement.textContent = keepCountdown ? "TIME LEFT" : "ELAPSED";
+    timerElement.textContent = formatRunTime(keepCountdown ? keepTimeRemaining : runElapsed);
+    timerElement.classList.toggle(
+      "timer-warning",
+      currentScreen === "level2-trials" && keepTimeRemaining <= 30
+    );
+  }
+
   function updateHud() {
     const progress = getTrialProgress();
     const currentTrialCount = activeLevel === 2 ? getKeepGateProgress() : progress.completedCount;
@@ -199,9 +212,11 @@
       ? String(enemies.length).padStart(2, "0")
       : "—";
     spaceActionElement.textContent = activeLevel === 2 && activeMode === "keep-trials" ? "HOP" : "STRIKE";
-    keepClueElement.hidden = activeLevel !== 2 || activeMode !== "keep-trials";
+    keepClueElement.hidden = activeLevel !== 2
+      || activeMode !== "keep-trials"
+      || currentScreen !== "level2-trials";
     scoreElement.textContent = String(score).padStart(4, "0");
-    timerElement.textContent = formatRunTime(runElapsed);
+    updateTimerHud();
     heartsElement.replaceChildren();
     for (let i = 0; i < 5; i += 1) {
       const heart = document.createElement("span");
@@ -261,7 +276,7 @@
     showOverlay(
       "THE JOURNEY BEGINS",
       "Choose your<br><em>level.</em>",
-      "Unlock the keep's distant trials, moving wards, and guardian waves by completing Level 1.",
+      "Unlock the keep's distant trials, moving wards, and final gate by completing Level 1.",
       ""
     );
     overlayNote.textContent = gateUnlocked ? "LEVEL 2 UNLOCKED" : "COMPLETE LEVEL 1 TO UNLOCK LEVEL 2";
@@ -302,6 +317,7 @@
     currentScreen = "level2-victory";
     activeLevel = 2;
     chapterElement.textContent = "LEVEL 2 COMPLETE";
+    practiceFeedback.hidden = true;
     setOverlayControls(currentScreen);
     showOverlay(
       "LEVEL 2 COMPLETE",
@@ -313,16 +329,20 @@
     overlayNote.textContent = "CONTINUE · RESTART · RETURN TO TITLE";
   }
 
-  function showLevelTwoDefeat() {
+  function showLevelTwoDefeat(reason = "guardians") {
     currentScreen = "level2-defeat";
     activeLevel = 2;
     chapterElement.textContent = "LEVEL 2 · THE KEEP";
     setOverlayControls(currentScreen);
+    practiceFeedback.hidden = true;
+    const timedOut = reason === "timeout";
     showOverlay(
-      "LEVEL 2",
-      "Try again,<br><em>knight.</em>",
-      "The guardians remain. Retry Level 2, restart it, or return to the title screen.",
-      "Retry Level 2"
+      timedOut ? "TIME EXPIRED" : "LEVEL 2 · DEFEAT",
+      timedOut ? "Time is up,<br><em>knight.</em>" : "Try again,<br><em>knight.</em>",
+      timedOut
+        ? "Time ran out before the required trials were complete. Restart Level 2 or return to the title screen."
+        : "The guardians remain. Retry Level 2, restart it, or return to the title screen.",
+      timedOut ? "Restart Level 2" : "Retry Level 2"
     );
     overlayNote.textContent = "YOUR LEVEL 1 PROGRESS IS SAVED";
   }
@@ -515,9 +535,9 @@
     updateTrialProgress();
 
     if (isKeepGateUnlocked()) {
-      objective.textContent = "The final castle gate opens. Prepare for the guardians.";
-      setPracticeFeedback("Opponent challenge and advanced puzzle complete! The final gate opens.", "success");
-      beginKeepCombat();
+      objective.textContent = "The final castle gate opens. All required trials are complete.";
+      showLevelTwoVictory();
+      updateHud();
       return;
     }
 
@@ -673,6 +693,7 @@
     round = 0;
     elapsed = 0;
     runElapsed = 0;
+    keepTimeRemaining = KEEP_TRIAL_TIME_LIMIT;
     attackCooldown = 0;
     transitionTimer = 0;
     enemies = [];
@@ -824,10 +845,26 @@
 
   function update(delta) {
     elapsed += delta;
+    if (
+      activeLevel === 2
+      && currentScreen === "level2-trials"
+      && trialManager.gameState === "playing"
+    ) {
+      keepTimeRemaining = Math.max(0, keepTimeRemaining - delta);
+      if (keepTimeRemaining === 0) {
+        if (!trialManager.failCurrentTrial()) {
+          throw new Error("Unable to fail the current Level 2 trial after time expired.");
+        }
+        keys.clear();
+        objective.textContent = "Time expired before the required trials were complete.";
+        showLevelTwoDefeat("timeout");
+        updateHud();
+      }
+    }
     if (trialManager.gameState === "playing") {
       runElapsed += delta;
-      timerElement.textContent = formatRunTime(runElapsed);
     }
+    updateTimerHud();
     attackCooldown = Math.max(0, attackCooldown - delta);
     player.attack = Math.max(0, player.attack - delta);
     player.invulnerable = Math.max(0, player.invulnerable - delta);

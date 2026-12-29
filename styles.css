@@ -130,6 +130,7 @@ body::before {
 .stat-label, .footer-label { color: #818576; font-size: 9px; letter-spacing: .16em; }
 .stat-label { white-space: nowrap; }
 .stat strong { color: #e4dfce; font-family: "Cinzel", Georgia, serif; font-size: 12px; font-weight: 500; white-space: nowrap; }
+.stat strong.timer-warning { color: #f0a978; }
 
 .arena-wrap {
   position: relative;

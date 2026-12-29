@@ -170,6 +170,7 @@ kbd { min-width: 17px; padding: 4px 4px; border: 1px solid #45483d; border-botto
   .game-footer { min-height: 66px; padding: 0 14px; }
   .controls { gap: 7px; }
   .controls > .footer-label { display: none; }
+  .horizontal-hint { display: none; }
   .key-hint { gap: 2px; font-size: 7px; }
   kbd { min-width: 15px; padding: 3px 3px; font-size: 8px; }
   .page-note { font-size: 8px; }
@@ -189,6 +190,8 @@ kbd { min-width: 17px; padding: 4px 4px; border: 1px solid #45483d; border-botto
   .sound-label { padding-top: 3px; font-size: 8px; }
   .game-topline { height: 42px; padding: 0 16px; }
   .game-footer { min-height: 50px; padding: 0 16px; }
+  .controls { gap: 8px; }
+  .key-hint { gap: 3px; }
   .page-note { display: none; }
   .overlay-content { width: min(340px, 74%); }
   .eyebrow { font-size: 8px; }

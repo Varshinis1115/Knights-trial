@@ -19,7 +19,7 @@
   const ARENA_BOUNDS = { left: 93, right: WIDTH - 93, top: 154, bottom: HEIGHT - 78 };
   const keys = new Set();
   const totalRounds = 3;
-  const player = { x: WIDTH / 2, y: HEIGHT / 2, radius: 20, speed: 225, health: 5, facingX: 1, facingY: 0, attack: 0, invulnerable: 0 };
+  const player = { x: WIDTH / 2, y: HEIGHT / 2, radius: 20, speed: 225, health: 5, facingX: 1, facingY: 0, attack: 0, invulnerable: 0, turnPulse: 0 };
   let enemies = [];
   let particles = [];
   let round = 0;
@@ -90,6 +90,7 @@
     player.health = 5;
     player.facingX = 1;
     player.facingY = 0;
+    player.turnPulse = 0;
     score = 0;
     round = 0;
     elapsed = 0;
@@ -162,6 +163,7 @@
     attackCooldown = Math.max(0, attackCooldown - delta);
     player.attack = Math.max(0, player.attack - delta);
     player.invulnerable = Math.max(0, player.invulnerable - delta);
+    player.turnPulse = Math.max(0, player.turnPulse - delta);
 
     if (state === "playing") {
       let moveX = 0;
@@ -174,6 +176,7 @@
       if (length > 0) {
         moveX /= length;
         moveY /= length;
+        if (moveX * player.facingX + moveY * player.facingY < .99) player.turnPulse = .18;
         player.facingX = moveX;
         player.facingY = moveY;
         const nextX = Math.max(ARENA_BOUNDS.left, Math.min(ARENA_BOUNDS.right, player.x + moveX * player.speed * delta));
@@ -470,6 +473,14 @@
     ctx.fill();
     ctx.stroke();
     ctx.setLineDash([]);
+
+    if (player.turnPulse > 0) {
+      ctx.strokeStyle = `rgba(255, 219, 143, ${player.turnPulse / .18})`;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, player.radius + 4, 0, Math.PI * 2);
+      ctx.stroke();
+    }
 
     const blink = player.invulnerable > 0 && Math.floor(elapsed * 18) % 2 === 0;
     if (!blink) {
